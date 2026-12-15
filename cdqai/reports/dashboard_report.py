@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from __future__ import annotations
 
 import html
@@ -18,6 +18,7 @@ from cdqai.findings.finding import Finding
 from cdqai.findings.severity_context import GROUPS, priority_settings
 from cdqai.kentucky.factor_codes import FACTOR_CATALOGS, factor_description, normalize_factor_code
 from cdqai.reports.review_selection import REVIEW_CONTROLS, REVIEW_SCRIPT
+from cdqai.rules.narrative_factors import NARRATIVE_CONFLICT_FILTER_TYPES
 from cdqai.reports.finding_report import _year_map
 
 
@@ -277,12 +278,20 @@ def _finding_index_record(row, factor_lookup, row_index: int) -> list:
         for factor_type in FACTOR_CATALOGS
     ]
     categories = str(row.get("IssueCategories", "") or "")
+    conflict_categories = row.get("NarrativeTabularConflictCategories", [])
+    if not isinstance(conflict_categories, list):
+        conflict_categories = []
+    conflict_types = row.get("NarrativeTabularConflictTypes", [])
+    if not isinstance(conflict_types, list):
+        conflict_types = []
     search_text = " ".join(
         (mfn, issue, priority, f"{confidence:.1f}", strength, str(count), analyst_priority)
     ).lower()
     return [
         mfn, issue, priority, confidence, strength, count, analyst_priority,
         narrative_status, *factor_codes, categories, search_text, row_index,
+        conflict_categories,
+        conflict_types,
     ]
 
 
@@ -384,6 +393,12 @@ def _findings_table(
             f'data-{factor_type}-factors="{html.escape(json.dumps(codes))}"'
             for factor_type, codes in factor_codes.items()
         )
+        conflict_categories = row.get("NarrativeTabularConflictCategories", [])
+        if not isinstance(conflict_categories, list):
+            conflict_categories = []
+        factor_attributes += (
+            f' data-narrative-tabular-conflicts="{html.escape(json.dumps(conflict_categories))}"'
+        )
         priority = html.escape(str(row.get("PriorityLevel", "")))
         confidence = float(row.get("ConfidenceScore", 0) or 0)
         count = int(row.get("EvidenceCount", 0) or 0)
@@ -424,6 +439,30 @@ def _findings_table(
             f'{_factor_filter_html(factor_type, factor_lookup, factor_data_loaded)}</div>'
             for factor_type in FACTOR_CATALOGS
         )
+        conflict_categories = (
+            ("human", "Human Factors"),
+            ("environmental", "Environmental Factors"),
+            ("vehicle", "Vehicle Factors"),
+            ("crash-context", "Crash Context"),
+        )
+        conflict_options = ""
+        for category_type, category in conflict_categories:
+            category_types = [
+                conflict_type
+                for domain, conflict_type in NARRATIVE_CONFLICT_FILTER_TYPES
+                if domain == category
+            ]
+            checkboxes = "".join(
+                f'<label class="narrative-conflict-option-label">'
+                f'<input type="checkbox" class="narrative-conflict-option" value="{html.escape(conflict_type)}">'
+                f'<span>{html.escape(conflict_type)}</span></label>'
+                for conflict_type in category_types
+            )
+            conflict_options += (
+                f'<div class="factor-filter-label factor-filter-{category_type} narrative-conflict-card">'
+                f'<span class="factor-filter-title">{html.escape(category)}</span>'
+                f'<div class="narrative-conflict-options">{checkboxes}</div></div>'
+            )
         filters = f'''<style>
 .finding-filters{{display:flex;flex-direction:column;align-items:stretch;gap:12px}}
 .finding-filters .filter-search-row,.finding-filters .filter-footer{{display:flex;align-items:center;gap:12px;min-width:0}}
@@ -438,9 +477,20 @@ def _findings_table(
 .finding-filters .factor-filter-human .factor-filter-title,.finding-filters .factor-filter-human .factor-filter>summary{{background:#1d4ed8;border-color:#1d4ed8;color:white}}
 .finding-filters .factor-filter-environmental .factor-filter-title,.finding-filters .factor-filter-environmental .factor-filter>summary{{background:#15803d;border-color:#15803d;color:white}}
 .finding-filters .factor-filter-vehicle .factor-filter-title,.finding-filters .factor-filter-vehicle .factor-filter>summary{{background:#6b21a8;border-color:#6b21a8;color:white}}
-.finding-filters .factor-filter-section h4,.finding-filters .narrative-factor-placeholder h4{{margin:0;color:#17365d}}
-.finding-filters .factor-filter-section>p,.finding-filters .narrative-factor-placeholder>p{{margin:2px 0 8px;font-size:12px;color:#596673}}
-.finding-filters .narrative-factor-placeholder{{padding:10px;border:1px dashed #aeb9c4;border-radius:5px;background:#fff}}
+.finding-filters .factor-filter-section h4{{margin:0;color:#17365d}}
+.finding-filters .factor-filter-section>p{{margin:2px 0 8px;font-size:12px;color:#596673}}
+.finding-filters .narrative-conflict-section{{padding:10px;border:1px solid #d8dee5;border-radius:5px;background:#fff}}
+.finding-filters .narrative-conflict-section h4{{margin:0;color:#17365d}}
+.finding-filters .narrative-conflict-section>p{{margin:2px 0 8px;font-size:12px;color:#596673}}
+.finding-filters .narrative-conflict-row{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
+.finding-filters .narrative-conflict-card{{min-height:96px}}
+.finding-filters .narrative-conflict-options{{max-height:230px;overflow:auto}}
+.finding-filters .factor-filter-crash-context .factor-filter-title{{background:#c2410c;border-color:#c2410c;color:white}}
+.finding-filters .narrative-conflict-option-label{{display:flex;flex-direction:row;align-items:flex-start;gap:8px;padding:8px 4px;font-size:14px;font-weight:400;color:#17202a;cursor:pointer}}
+.finding-filters .narrative-conflict-option-label input{{width:18px;min-width:18px;height:18px;padding:0;margin:2px 0 0;flex:0 0 18px}}
+.finding-filters .narrative-conflict-option-label span{{flex:1;overflow-wrap:anywhere}}
+.finding-filters .narrative-conflict-controls{{margin:0 0 8px}}
+.finding-filters .loading-status,.pagination-controls .loading-status{{display:inline-flex;align-items:center;padding:5px 9px;border:1px solid #d97706;border-radius:5px;background:#fff3cd;color:#7c2d12;font-weight:700}}
 .finding-filters .factor-filter-actions{{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}}
 .finding-filters .factor-match-all-label{{display:inline-flex;flex-direction:row;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#34495e}}
 .finding-filters .factor-match-all{{width:16px!important;height:16px;margin:0;padding:0!important}}
@@ -449,8 +499,8 @@ def _findings_table(
 .finding-filters .clear-filters:hover{{background:#912018;border-color:#912018}}
 .finding-filters .clear-filters:focus-visible{{outline:3px solid #f3a6a0;outline-offset:2px}}
 .finding-filters .filter-count{{min-width:0}}
-@media(max-width:850px){{.finding-filters .filter-options-grid,.finding-filters .factor-filter-row{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
-@media(max-width:560px){{.finding-filters .filter-options-grid,.finding-filters .factor-filter-row{{grid-template-columns:minmax(0,1fr)}}}}
+@media(max-width:850px){{.finding-filters .filter-options-grid,.finding-filters .factor-filter-row,.finding-filters .narrative-conflict-row{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
+@media(max-width:560px){{.finding-filters .filter-options-grid,.finding-filters .factor-filter-row,.finding-filters .narrative-conflict-row{{grid-template-columns:minmax(0,1fr)}}}}
 </style>
 <div class="finding-filters" data-table="{table_id}">
 <div class="filter-search-row"><label class="filter-search-label">Search MFN or text<input type="search" class="filter-search" placeholder="Type to search"></label></div>
@@ -467,20 +517,68 @@ def _findings_table(
 {factor_filters}
 </div>
 </div>
-<div class="narrative-factor-placeholder"><h4>Narrative-derived factors</h4><p>General narrative factor extraction is not implemented. A narrow phone/distraction phrase check appears as a review finding when matching factor data is loaded; it does not infer a cause or populate this filter. This section does not affect the current filters.</p></div>
-<div class="filter-footer"><button type="button" class="clear-filters">Clear filters</button><span class="filter-count" aria-live="polite"></span></div></div>'''
+<div class="narrative-conflict-section"><h4>Narrative/tabular conflicts</h4><p>Filter crashes with explicit narrative-versus-tabular conflicts. Categories describe the review domain, not proof of an incorrect code.</p>
+<div class="factor-filter-actions narrative-conflict-controls">
+<button type="button" class="narrative-conflict-select-all">Select all</button>
+<button type="button" class="narrative-conflict-clear">Clear</button>
+<label class="factor-match-all-label"><span>Any (OR)</span>
+<input type="checkbox" class="narrative-conflict-match-all" aria-label="Require all selected conflict categories">
+<span>All (AND)</span></label></div>
+<div class="narrative-conflict-row">{conflict_options}</div></div>
+<div class="filter-footer"><button type="button" class="clear-filters">Clear filters</button><span class="filter-count loading-status" aria-live="polite">Loading findings…</span></div></div>'''
     pagination = ""
     if paginated:
         pagination = f'''<div class="pagination-controls" data-table="{table_id}">
 <label>Rows per page<select class="page-size"><option>50</option><option selected>100</option><option>250</option></select></label>
 <button type="button" class="page-previous" disabled>Previous</button>
-<span class="page-status" aria-live="polite">Loading findings…</span>
+<span class="page-status loading-status" aria-live="polite">Loading findings…</span>
 <button type="button" class="page-next" disabled>Next</button></div>'''
     paginated_attr = ' data-paginated="true"' if paginated else ""
     return filters + pagination + f'<div class="table-container"><table id="{table_id}" class="data findings-table sortable"{paginated_attr}><thead><tr><th></th><th>MFN</th><th>Primary Issue</th><th>Priority</th><th>Confidence</th><th>Evidence Strength</th><th>Signals</th><th>Analyst Priority</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>'
 
 def _pct(value: float) -> str:
     return f"{float(value):g}"
+
+
+def build_deterministic_phrase_reference_html(config: CDQAIConfig) -> str:
+    """Return a concise, expandable reference for deterministic narrative phrases."""
+    rules = config.raw.get("rules", {})
+    distraction_cfg = rules.get("narrative_distraction_factor", {})
+    direct_conflict_enabled = bool(
+        rules.get("narrative_tabular_factor_conflicts", {}).get("enabled", True)
+    ) and config.raw.get("factor_review", {}).get("enabled") is True
+    distraction_enabled = bool(distraction_cfg.get("enabled", True)) and (
+        config.raw.get("factor_review", {}).get("enabled") is True
+    )
+    distraction_codes = ", ".join(
+        str(code)
+        for code in distraction_cfg.get("matching_human_factor_codes", ["02", "04"])
+    )
+    status = "Enabled in this run" if distraction_enabled else "Not active in this run"
+
+    return f'''
+<h3>Direct narrative/tabular factor comparisons</h3>
+<p><strong>{"Enabled in this run" if direct_conflict_enabled else "Not active in this run"}.</strong> The rule compares explicit narrative language only with an explicit, opposing tabular value. Blank, unknown, or unmapped values are not declared conflicts.</p>
+<ul>
+<li><strong>Human Factors:</strong> aggressive driving action; aggressive-driving relationship; DUI impairment; lane departure; hit-and-run; speeding.</li>
+<li><strong>Vehicle Factors:</strong> vehicle maneuver; vehicle travel direction; commercial-motor-vehicle relationship.</li>
+<li><strong>Environmental Factors:</strong> traffic-control type; construction; relationship to junction.</li>
+<li><strong>Crash Context:</strong> manner of crash; collision object.</li>
+</ul>
+<p>Examples include narrative terms for <code>aggressive</code>, <code>DUI</code>, <code>lane departure</code>, <code>hit and run</code>, <code>speeding</code>, <code>backing</code> or <code>turning</code>, <code>northbound</code>/<code>southbound</code>/<code>eastbound</code>/<code>westbound</code>, <code>rear-end</code>, <code>stop sign</code> or <code>traffic signal</code>, <code>construction zone</code>, <code>tractor trailer</code>, <code>pedestrian</code>, and <code>intersection</code>. Negative wording such as <code>not speeding</code>, <code>sober</code>, <code>remained at the scene</code>, or <code>no construction</code> may be compared in the opposite direction.</p>
+<p class="attribution-note">Direct comparisons are coding-review leads. They do not decide which source is correct or establish cause.</p>
+
+<h3>Distraction and phone use</h3>
+<p><strong>{status}.</strong> This rule reviews narratives against Human Factor codes <code>{html.escape(distraction_codes)}</code>. It preserves an exact matched passage; it does not establish driver identity or causation.</p>
+<ul>
+<li><strong>Direct texting terms:</strong> <code>texting</code>, <code>texted</code>, <code>text message</code>, or <code>text messages</code>.</li>
+<li><strong>Actions involving a device:</strong> <code>using</code>, <code>talking on</code>, <code>looking at</code>, <code>looking down at</code>, <code>checking</code>, <code>reading</code>, or <code>typing on</code>, followed by an optional article (<code>a</code>, <code>the</code>, <code>his</code>, <code>her</code>, or <code>their</code>) and <code>cell phone</code>, <code>cellular phone</code>, <code>mobile phone</code>, <code>smartphone</code>, <code>phone</code>, or <code>device</code>.</li>
+<li><strong>Phone activity phrases:</strong> <code>phone use</code>, <code>phone usage</code>, <code>phone conversation</code>, or <code>phone call</code>, including the equivalent terms above for <code>phone</code>.</li>
+<li><strong>Distraction terms:</strong> <code>distract</code>, <code>distracted</code>, <code>distracting</code>, or <code>distraction</code>.</li>
+</ul>
+<p><strong>Local negation guard:</strong> a match is excluded when nearby wording indicates <code>no</code>, <code>not</code>, <code>never</code>, <code>denied</code>, <code>without</code>, or a contraction/phrase such as <code>didn't</code>, <code>doesn't</code>, <code>wasn't</code>, <code>weren't</code>, <code>was not</code>, <code>did not</code>, <code>does not</code>, or <code>ruled out</code>. Negation is local: it is checked within approximately 80 characters before or after the phrase, not across the entire narrative.</p>
+<p class="attribution-note">The distraction reference is a direct description of the deterministic rule in the current release. It is a coding-review lead, not field extraction or proof of causation.</p>
+'''
 
 
 def build_how_cdqai_works_html(config: CDQAIConfig) -> str:
@@ -564,6 +662,7 @@ def build_how_cdqai_works_html(config: CDQAIConfig) -> str:
 <li><strong>Unmapped crash severity:</strong> {severity_rule_description} nonblank values in configured field <code>{html.escape(severity_field)}</code> against the configured crash-severity code mapping, when the field is present. Unmapped values remain review signals; CDQAI does not infer a replacement.</li>
 <li><strong>Person-record integrity and codes:</strong> {person_review_description} matched person rows for missing or duplicate unit/person keys and blank or currently unmapped injury-severity codes. Code <code>09</code> remains unresolved rather than invalid.</li>
 <li><strong>Possible uncoded distraction:</strong> {"The enabled rule" if distraction_enabled else "When factor review and this rule are enabled, the rule"} checks explicit, locally non-negated phone-use or distraction phrases against Human Factor codes <code>{html.escape(distraction_codes)}</code>. It preserves the exact passage for review and does not establish driver identity or causation.</li>
+<li><strong>Direct narrative/tabular conflicts:</strong> {"The enabled rule" if factor_review_enabled else "When factor review and this rule are enabled, the rule"} compares explicit narrative terms for aggressive driving, DUI impairment, lane departure, hit-and-run, speeding, vehicle maneuver and direction, crash manner, traffic control, construction, CMV status, collision object, and junction relationship with explicit opposing tabular values. Unknown or blank values remain unresolved.</li>
 <li><strong>Crash/person injury counts:</strong> {person_review_description} compares crash fields <code>{html.escape(injured_count_field)}</code> and <code>{html.escape(killed_count_field)}</code> with matched person severity counts only when person keys and severity values are complete.</li>
 <li><strong>Date/year consistency:</strong> {"The enabled rule" if temporal_enabled else "When enabled, the rule"} validates <code>{html.escape(temporal_date_field)}</code> using format <code>{html.escape(str(temporal_cfg.get("date_format", "%Y%m%d")))}</code> and compares its year with <code>{html.escape(temporal_year_field)}</code>. {"Weekday consistency is checked using the configured code map." if weekday_configured else "Weekday checks require an explicitly configured source-code map and are not active in this run."}</li>
 <li><strong>Repeated crash identifiers:</strong> {"The enabled rule" if duplicate_enabled else "When enabled, the rule"} checks repeated MFN/year groups in raw crash records. With merged-cache data, it flags only distinct configured crash attributes; exact duplicate source rows cannot be distinguished from join fan-out.</li>
@@ -752,6 +851,7 @@ def write_dashboard(dataset: CrashDataset, evidence: EvidenceCollection, finding
 <main><div class="note"><strong>Interpretation:</strong> CDQAI reports observable evidence and statistical unusualness. A finding is not a determination that a record is wrong. Analysts must review the underlying record and applicable business rules.</div>
 <section><h2>About This Run</h2><div class="cards">{cards}</div></section>
 <details class="accordion"><summary>How CDQAI Works</summary><div class="accordion-content">{explanation}</div></details>
+<details class="accordion"><summary>Deterministic Narrative/Tabular Factor Reference</summary><div class="accordion-content">{build_deterministic_phrase_reference_html(config)}</div></details>
 <details class="accordion"><summary>About CDQAI</summary><div class="accordion-content">{provenance}</div></details>
 <details class="accordion" open><summary>Top Actionable Findings</summary><div class="accordion-content"><div class="block-expansion-controls" data-table="top-findings-table"><button type="button" class="clear-filters expand-block" data-open="true">Expand all</button> <button type="button" class="clear-filters expand-block" data-open="false">Collapse all</button><span> Applies only to this block.</span></div><p>Expand a row for evidence agreement, recommended action, explanation, and sources. Click a column heading to sort.</p>{_findings_table(top, "top-findings-table", factor_lookup=factor_lookup, factor_data_loaded=factor_data_loaded)}{REVIEW_CONTROLS}</div></details>
 <details class="accordion"><summary>All Findings</summary><div class="accordion-content"><div class="block-expansion-controls" data-table="all-findings-table"><button type="button" class="clear-filters expand-block" data-open="true">Expand page</button> <button type="button" class="clear-filters expand-block" data-open="false">Collapse page</button><span> Applies only to the current page.</span></div><p>Search and filter the complete findings set. Navigate pages to review all matching records. Click a column heading to sort the complete result set.</p>{_findings_table(all_findings, "all-findings-table", include_filters=True, factor_lookup=factor_lookup, factor_data_loaded=factor_data_loaded, paginated=True)}</div></details>
@@ -794,7 +894,9 @@ function loadFindingChunk(index){{
 function renderPagedFinding(index){{
  const record=window.CDQAIAllFindings.records[index],detailId='all-findings-table-finding-detail-'+index;
  const factors=record.slice(8,11).map(value=>escapeHtml(JSON.stringify(value)));
- return `<tr class="finding-summary" data-finding-index="${{index}}" data-narrative-status="${{escapeHtml(record[7])}}" data-primary-issue="${{escapeHtml(record[1])}}" data-categories="${{escapeHtml(record[11])}}" data-confidence="${{Number(record[3]).toFixed(1)}}" data-evidence-strength="${{escapeHtml(record[4])}}" data-analyst-priority="${{escapeHtml(record[6])}}" data-human-factors="${{factors[0]}}" data-environmental-factors="${{factors[1]}}" data-vehicle-factors="${{factors[2]}}"><td><button class="expand-button" type="button" aria-expanded="false" aria-controls="${{detailId}}" data-mfn="${{escapeHtml(record[0])}}" data-finding-index="${{index}}">+</button><label class="review-flag"><input type="checkbox" class="flag-review" data-mfn="${{escapeHtml(record[0])}}" aria-label="Flag crash ${{escapeHtml(record[0])}} for review"> Flag for review</label></td><td>${{escapeHtml(record[0])}}</td><td>${{escapeHtml(record[1])}}</td><td><span class="priority priority-${{escapeHtml(record[2].toLowerCase())}}">${{escapeHtml(record[2])}}</span></td><td data-sort-value="${{Number(record[3]).toFixed(1)}}">${{Number(record[3]).toFixed(1)}}</td><td>${{escapeHtml(record[4])}}</td><td data-sort-value="${{record[5]}}">${{record[5]}}</td><td>${{escapeHtml(record[6])}}</td></tr><tr id="${{detailId}}" class="finding-detail" data-paged="true" hidden><td colspan="8"><p class="loading-note">Expand to load finding details.</p></td></tr>`;
+ const conflicts=escapeHtml(JSON.stringify(record[14]||[]));
+ const conflictTypes=escapeHtml(JSON.stringify(record[15]||[]));
+ return `<tr class="finding-summary" data-finding-index="${{index}}" data-narrative-status="${{escapeHtml(record[7])}}" data-primary-issue="${{escapeHtml(record[1])}}" data-categories="${{escapeHtml(record[11])}}" data-confidence="${{Number(record[3]).toFixed(1)}}" data-evidence-strength="${{escapeHtml(record[4])}}" data-analyst-priority="${{escapeHtml(record[6])}}" data-human-factors="${{factors[0]}}" data-environmental-factors="${{factors[1]}}" data-vehicle-factors="${{factors[2]}}" data-narrative-tabular-conflicts="${{conflicts}}" data-narrative-tabular-conflict-types="${{conflictTypes}}"><td><button class="expand-button" type="button" aria-expanded="false" aria-controls="${{detailId}}" data-mfn="${{escapeHtml(record[0])}}" data-finding-index="${{index}}">+</button><label class="review-flag"><input type="checkbox" class="flag-review" data-mfn="${{escapeHtml(record[0])}}" aria-label="Flag crash ${{escapeHtml(record[0])}} for review"> Flag for review</label></td><td>${{escapeHtml(record[0])}}</td><td>${{escapeHtml(record[1])}}</td><td><span class="priority priority-${{escapeHtml(record[2].toLowerCase())}}">${{escapeHtml(record[2])}}</span></td><td data-sort-value="${{Number(record[3]).toFixed(1)}}">${{Number(record[3]).toFixed(1)}}</td><td>${{escapeHtml(record[4])}}</td><td data-sort-value="${{record[5]}}">${{record[5]}}</td><td>${{escapeHtml(record[6])}}</td></tr><tr id="${{detailId}}" class="finding-detail" data-paged="true" hidden><td colspan="8"><p class="loading-note">Expand to load finding details.</p></td></tr>`;
 }}
 function focusNarrativeEvidence(slot) {{
  const panel=slot.querySelector('.narrative-evidence'), mark=panel?.querySelector('mark');
@@ -843,14 +945,16 @@ for(const controls of document.querySelectorAll('.block-expansion-controls')){{
 for(const table of document.querySelectorAll('table.sortable')){{if(table.dataset.paginated==='true')continue;[...table.querySelectorAll('thead th')].forEach((heading,index)=>{{if(!index)return;heading.addEventListener('click',()=>{{const groups=findingGroups(table);const ascending=heading.dataset.direction!=='asc';table.querySelectorAll('th').forEach(x=>delete x.dataset.direction);heading.dataset.direction=ascending?'asc':'desc';groups.sort((x,y)=>{{const A=x[0].cells[index],B=y[0].cells[index],av=A.dataset.sortValue??A.textContent.trim(),bv=B.dataset.sortValue??B.textContent.trim(),an=Number(av),bn=Number(bv);const comparison=!Number.isNaN(an)&&!Number.isNaN(bn)?an-bn:av.localeCompare(bv,undefined,{{numeric:true}});return ascending?comparison:-comparison;}});for(const group of groups)for(const row of group)table.tBodies[0].appendChild(row);}});}});}}
 for(const controls of document.querySelectorAll('.finding-filters')){{
  const table=document.getElementById(controls.dataset.table),pagination=document.querySelector(`.pagination-controls[data-table="${{controls.dataset.table}}"]`),metadata=window.CDQAIAllFindings;
- const search=controls.querySelector('.filter-search'),issue=controls.querySelector('.filter-issue'),strength=controls.querySelector('.filter-strength'),analyst=controls.querySelector('.filter-analyst'),narrative=controls.querySelector('.filter-narrative'),minimum=controls.querySelector('.filter-confidence-min'),maximum=controls.querySelector('.filter-confidence-max'),count=controls.querySelector('.filter-count'),factorFilters=[...controls.querySelectorAll('.factor-filter')];
- if(!metadata||!table||!pagination){{count.textContent='Findings index unavailable. Keep the dashboard_data folder from the same run beside this dashboard.';continue;}}
- const records=metadata.records,previous=pagination.querySelector('.page-previous'),next=pagination.querySelector('.page-next'),pageStatus=pagination.querySelector('.page-status'),pageSizeInput=pagination.querySelector('.page-size');
+ const search=controls.querySelector('.filter-search'),issue=controls.querySelector('.filter-issue'),strength=controls.querySelector('.filter-strength'),analyst=controls.querySelector('.filter-analyst'),narrative=controls.querySelector('.filter-narrative'),minimum=controls.querySelector('.filter-confidence-min'),maximum=controls.querySelector('.filter-confidence-max'),count=controls.querySelector('.filter-count'),factorFilters=[...controls.querySelectorAll('.factor-filter')],conflictSection=controls.querySelector('.narrative-conflict-section');
+ const pageStatus=pagination?.querySelector('.page-status');
+ if(!metadata||!table||!pagination){{count.classList.remove('loading-status');count.textContent='Findings index unavailable. Keep the dashboard_data folder from the same run beside this dashboard.';if(pageStatus){{pageStatus.classList.remove('loading-status');pageStatus.textContent='Findings index unavailable';}}continue;}}
+ const records=metadata.records,previous=pagination.querySelector('.page-previous'),next=pagination.querySelector('.page-next'),pageSizeInput=pagination.querySelector('.page-size');
  let generation=0,searchTimer,pageSize=Number(pageSizeInput.value)||metadata.pageSize,page=1,filteredIndices=[],sortColumn=0,sortAscending=true;
  const renderPage=()=>{{
   const pageCount=Math.max(1,Math.ceil(filteredIndices.length/pageSize));page=Math.min(page,pageCount);
   const start=(page-1)*pageSize;table.tBodies[0].innerHTML=filteredIndices.slice(start,start+pageSize).map(renderPagedFinding).join('');
    if(window.CDQAIReviewSync)window.CDQAIReviewSync();
+  pageStatus.classList.remove('loading-status');
   pageStatus.textContent=`Page ${{page.toLocaleString()}} of ${{pageCount.toLocaleString()}} · ${{filteredIndices.length.toLocaleString()}} findings`;
   previous.disabled=page<=1;next.disabled=page>=pageCount;
  }};
@@ -869,22 +973,28 @@ for(const controls of document.querySelectorAll('.finding-filters')){{
   const selectedFactors=Object.fromEntries(factorFilters.map(filter=>[filter.dataset.factorType,new Set([...filter.querySelectorAll('.factor-option:checked')].map(input=>input.value))]));
   const selectedCodes=Object.fromEntries(Object.entries(selectedFactors).map(([type,codes])=>[type,[...codes]]));
   const matchAllCodes=Object.fromEntries(factorFilters.map(filter=>[filter.dataset.factorType,filter.querySelector('.factor-match-all').checked]));
+  const selectedConflicts=new Set(conflictSection?[...conflictSection.querySelectorAll('.narrative-conflict-option:checked')].map(input=>input.value):[]);
+  const matchAllConflicts=conflictSection?.querySelector('.narrative-conflict-match-all')?.checked===true;
   const matchesFactorCodes=(type,recordCodes)=>{{
    const selected=selectedCodes[type];
    if(!selected.length)return true;
    return matchAllCodes[type]?selected.every(code=>recordCodes.includes(code)):selected.some(code=>recordCodes.includes(code));
   }};
   for(const filter of factorFilters){{const selected=selectedFactors[filter.dataset.factorType],summary=filter.querySelector('summary');summary.textContent=selected.size?`${{selected.size}} selected`:`All ${{filter.dataset.label}}`;}}
-  count.textContent='Filtering all findings…';
+  count.classList.add('loading-status');
+  count.textContent='Filtering findings…';
   const processBatch=start=>{{
    if(current!==generation)return;
    const end=Math.min(start+5000,records.length);
    for(let index=start;index<end;index++){{
     const record=records[index],factorsMatch=matchesFactorCodes('human',record[8])&&matchesFactorCodes('environmental',record[9])&&matchesFactorCodes('vehicle',record[10]);
-    if(factorsMatch&&(!query||record[12].includes(query))&&(!issue.value||record[1]===issue.value)&&(!strength.value||record[4]===strength.value)&&(!analyst.value||record[6]===analyst.value)&&(!narrative.value||record[7]===narrative.value)&&(minValue===null||record[3]>=minValue)&&(maxValue===null||record[3]<=maxValue))matches.push(index);
+    const conflicts=record[15]||[],selected=[...selectedConflicts];
+    const conflictsMatch=!selected.length||(matchAllConflicts?selected.every(category=>conflicts.includes(category)):selected.some(category=>conflicts.includes(category)));
+    if(factorsMatch&&conflictsMatch&&(!query||record[12].includes(query))&&(!issue.value||record[1]===issue.value)&&(!strength.value||record[4]===strength.value)&&(!analyst.value||record[6]===analyst.value)&&(!narrative.value||record[7]===narrative.value)&&(minValue===null||record[3]>=minValue)&&(maxValue===null||record[3]<=maxValue))matches.push(index);
    }}
    if(end<records.length){{requestAnimationFrame(()=>processBatch(end));return;}}
    filteredIndices=matches;page=1;sortResults();renderPage();
+   count.classList.remove('loading-status');
    count.textContent=`${{matches.length.toLocaleString()}} finding${{matches.length===1?'':'s'}} match`;
   }};
   processBatch(0);
@@ -898,6 +1008,10 @@ for(const controls of document.querySelectorAll('.finding-filters')){{
  for(const filter of factorFilters){{
   filter.querySelector('.factor-select-all').addEventListener('click',()=>{{for(const input of filter.querySelectorAll('.factor-option'))input.checked=true;apply();}});
   filter.querySelector('.factor-clear').addEventListener('click',()=>{{for(const input of filter.querySelectorAll('.factor-option'))input.checked=false;apply();}});
+ }}
+ if(conflictSection){{
+  conflictSection.querySelector('.narrative-conflict-select-all').addEventListener('click',()=>{{for(const input of conflictSection.querySelectorAll('.narrative-conflict-option'))input.checked=true;apply();}});
+  conflictSection.querySelector('.narrative-conflict-clear').addEventListener('click',()=>{{for(const input of conflictSection.querySelectorAll('.narrative-conflict-option'))input.checked=false;apply();}});
  }}
  controls.querySelector('.clear-filters').addEventListener('click',()=>{{clearTimeout(searchTimer);for(const input of controls.querySelectorAll('input,select')){{if(input.type==='checkbox')input.checked=false;else input.value='';}}apply();}});
  apply();

@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from types import SimpleNamespace
 import hashlib
 import numpy as np

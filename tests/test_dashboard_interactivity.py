@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 import json
 import logging
 
@@ -54,8 +54,18 @@ def test_all_findings_table_includes_filters_and_unique_table_id():
     assert 'type="checkbox" class="factor-option" value="01"' not in rendered
     assert "Tabular coded factors" in rendered
     assert "These filters use only factor codes present in the configured tabular data" in rendered
-    assert "Narrative-derived factors" in rendered
-    assert "This section does not affect the current filters." in rendered
+    assert "Narrative/tabular conflicts" in rendered
+    assert "Human Factors" in rendered
+    assert "Environmental Factors" in rendered
+    assert "Vehicle Factors" in rendered
+    assert "Crash Context" in rendered
+    assert 'value="DUI Impairment Status"' in rendered
+    assert 'value="Vehicle Maneuver"' in rendered
+    assert 'value="Distraction / Phone Use"' in rendered
+    assert 'class="factor-filter-label factor-filter-human narrative-conflict-card"' in rendered
+    assert 'class="factor-filter-label factor-filter-environmental narrative-conflict-card"' in rendered
+    assert 'class="factor-filter-label factor-filter-vehicle narrative-conflict-card"' in rendered
+    assert 'class="factor-filter-label factor-filter-crash-context narrative-conflict-card"' in rendered
     assert 'class="factor-filter-title"' in rendered
     assert 'class="filter-search-row"' in rendered
     assert 'class="filter-options-grid"' in rendered
@@ -67,7 +77,11 @@ def test_all_findings_table_includes_filters_and_unique_table_id():
     assert 'border:1px solid #d8dee5;border-radius:5px;background:white' in rendered
     assert 'border:1px solid #b42318;border-radius:5px;background:#b42318;color:white' in rendered
     assert 'max-height:300px;overflow:auto' in rendered
-    assert 'Placeholder — narrative-derived factor detection is not implemented.' in rendered
+    assert 'narrative-conflict-match-all' in rendered
+    assert 'grid-template-columns:repeat(4,minmax(0,1fr))' in rendered
+    assert 'background:#c2410c;border-color:#c2410c;color:white' in rendered
+    assert 'class="filter-count loading-status"' in rendered
+    assert "Loading findings…" in rendered
 
 
 def test_factor_codes_are_rendered_and_bound_to_crash_year():
@@ -115,6 +129,8 @@ def test_paginated_all_findings_keeps_details_out_of_initial_table(tmp_path):
         "EvidenceStrength": "Strong",
         "EvidenceCount": 3,
         "AnalystPriority": "Immediate Review",
+        "NarrativeTabularConflictCategories": ["Human Factors"],
+        "NarrativeTabularConflictTypes": ["DUI Impairment Status"],
         "IssueCategories": "Narrative Anomaly",
         "EvidenceAgreement": "Narrative Model",
         "RecommendedAction": "Review narrative",
@@ -134,6 +150,8 @@ def test_paginated_all_findings_keeps_details_out_of_initial_table(tmp_path):
     index = json.loads(index_text.removeprefix("window.CDQAIAllFindings = ").strip().removesuffix(";"))
     assert index["pageSize"] == 100
     assert len(index["records"]) == 101
+    assert index["records"][0][14] == ["Human Factors"]
+    assert index["records"][0][15] == ["DUI Impairment Status"]
     assert index["detailPrefix"] == "dashboard_data/dashboard_finding_details_"
     assert "Synthetic narrative" not in index_text
     chunks = sorted((tmp_path / "dashboard_data").glob("dashboard_finding_details_*.js"))
@@ -146,6 +164,7 @@ def test_paginated_all_findings_keeps_details_out_of_initial_table(tmp_path):
 
     rendered = _findings_table(frame, "all-findings-table", include_filters=True, paginated=True)
     assert 'class="pagination-controls"' in rendered
+    assert 'class="page-status loading-status"' in rendered
     assert 'data-paginated="true"' in rendered
     assert "Synthetic narrative 0" not in rendered
     assert "<tbody></tbody>" in rendered

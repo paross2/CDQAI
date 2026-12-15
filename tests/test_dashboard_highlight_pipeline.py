@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from copy import deepcopy
 from datetime import datetime
 import json

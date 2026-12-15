@@ -1,5 +1,5 @@
-<!-- CDQAI file version: 2.5.2 -->
-# CDQAI 2.5.2 User Guide
+<!-- CDQAI file version: 2.6.0 -->
+# CDQAI 2.6.0 User Guide
 
 ## Purpose
 
@@ -20,6 +20,7 @@ The rule layer identifies observable conditions:
 - null or blank configured required fields;
 - potential injury conflicts between positive narrative language and configured coded no-injury values, with common local negations excluded;
 - explicit, non-negated phone-use or distraction language without matching human-factor codes, when factor review is enabled; exact phrases are shown for review and are not treated as proof of causation;
+- explicit narrative-versus-tabular conflicts for configured direct factors, including aggressive driving, DUI impairment, lane departure, hit-and-run, speeding, vehicle maneuver/direction, crash manner, traffic control, construction, CMV involvement, collision object, and junction relationship; unknown or blank tabular values remain unresolved;
 - nonblank crash-severity values not represented in the configured severity mapping;
 - optional person-record checks for missing or duplicate unit/person keys and blank or currently unmapped injury-severity codes; and
 - person-versus-crash injury/fatality count comparisons only when matched person records, keys, severities, and both crash counts are complete;
@@ -52,7 +53,7 @@ Narratives are transformed into semantic embeddings using `sentence-transformers
 
 ### Evidence thresholds
 
-Default Version 2.5.2 thresholds are:
+Default Version 2.6.0 thresholds are:
 
 - Structured Anomaly: 99.0th percentile
 - Narrative Anomaly: 99.0th percentile
@@ -126,10 +127,13 @@ code. Active filters across categories are combined with AND, regardless of
 each category's mode. Record details show the coded factor codes and
 descriptions. Code 97 is **Other** and code 99 is **None Detected**.
 
-**Narrative-derived factors** are shown in a separate placeholder section; no
-narrative-derived factor detector is implemented, and those factors do not
-affect the coded-factor filters. Factor data that was not loaded is identified
-as unavailable, not interpreted as “None Detected.”
+The **Narrative/tabular conflicts** section separately filters direct
+narrative-versus-tabular review signals by specific factor type, grouped into
+Human, Environmental, Vehicle, and Crash Context columns. Selections support
+Any (OR) or All (AND). These are explicit phrase checks, not general narrative
+extraction or proof of error. The expandable dashboard reference lists the
+phrases and local-negation behavior. Factor data that was not loaded is
+identified as unavailable, not interpreted as “None Detected.”
 
 ## Priority Levels
 
@@ -151,8 +155,8 @@ A higher priority means stronger or more diverse evidence, not a greater proven 
 ## Output Files
 
 The `Run_CDQAI.bat` launcher places each live run in a new folder under
-`outputs` named `CDQAI_TestRun-MM-DD-YYYY_HHMMAM` (or `...PM`) using local time;
-for example, `CDQAI_TestRun-11-17-2026_1050AM`. On each run, existing folders
+`outputs` named `CDQAI-Results-MM-DD-YYYY_HHMMAM` (or `...PM`) using local time;
+for example, `CDQAI-Results-11-17-2026_1050AM`. On each run, existing folders
 using this or the legacy `test_run_live_*` naming are moved into
 `outputs/older runs`; they are preserved and are not overwritten. If a folder
 for the same minute already exists, the launcher stops rather than replacing
@@ -161,6 +165,10 @@ it; start the next run after the clock advances to a new minute.
 The current run folder keeps `dashboard.html` at its root. CSV and other report
 exports are in `evidence`, dashboard index/detail JavaScript files are in
 `dashboard_data`, and the run log is in `logs`.
+
+While the run is active, the command-window title shows its elapsed time. At
+completion, a dialog reports success or failure and runtime, with an option to
+open the dashboard after success or the log after failure.
 
 Before a run, the launcher checks imports for packages declared in
 `requirements.txt` and uses the selected Python interpreter's `pip` to install

@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from copy import deepcopy
 from types import SimpleNamespace
 import hashlib
@@ -8,6 +8,7 @@ import pandas as pd
 from cdqai.core.config import DEFAULT_CONFIG
 from cdqai.data.person_severity import review_person_severity, severity_evidence
 from cdqai.rules.distraction import NarrativeDistractionFactorRule
+from cdqai.rules.narrative_factors import NarrativeTabularFactorRule
 from cdqai.rules.validity import (
     ConfiguredCodeDomainValidityRule,
     CrashTemporalConsistencyRule,
@@ -44,9 +45,65 @@ def test_distraction_phrase_requires_missing_code_and_preserves_exact_span():
     assert [item.mfn for item in evidence] == ["1"]
     span = evidence[0].supporting_values["narrative_spans"][0]
     assert span["text"] == "looking down at her cell phone"
+    assert evidence[0].supporting_values["narrative_tabular_conflict_types"] == [
+        "Distraction / Phone Use",
+    ]
     narrative = dataset.merged.iloc[0]["Narrative"]
     assert narrative[span["start"]:span["end"]] == span["text"]
     assert span["narrative_sha256"] == hashlib.sha256(narrative.encode()).hexdigest()
+
+
+def test_direct_narrative_factor_conflict_requires_explicit_opposing_values():
+    cfg = config()
+    cfg.raw["factor_review"]["enabled"] = True
+    dataset = SimpleNamespace(
+        merged=pd.DataFrame({
+            "MFN": ["1", "2", "3"],
+            "YR": [2025, 2025, 2025],
+            "Narrative": [
+                "Driver was drunk and lost control.",
+                "Narrative says no construction zone.",
+                "Narrative says a tractor trailer was involved.",
+            ],
+            "DUI Impairment Status": ["N", "Y", "Y"],
+            "Is Construction": ["Y", "Y", "N"],
+            "Is CMV Related": ["N", "N", "Y"],
+        }),
+    )
+
+    evidence = NarrativeTabularFactorRule().evaluate(dataset, cfg).evidence
+
+    assert [item.mfn for item in evidence] == ["1", "2"]
+    assert evidence[0].supporting_values["narrative_tabular_conflict_category"] == "Human Factors"
+    assert evidence[1].supporting_values["narrative_tabular_conflict_category"] == "Environmental Factors"
+    assert evidence[0].supporting_values["narrative_tabular_conflict_types"] == ["DUI Impairment Status"]
+    assert evidence[1].supporting_values["narrative_tabular_conflict_types"] == ["Is Construction"]
+    assert evidence[0].supporting_values["narrative_spans"][0]["text"] == "drunk"
+
+
+def test_direct_narrative_factor_conflict_accepts_actual_cache_column_aliases():
+    cfg = config()
+    cfg.raw["factor_review"]["enabled"] = True
+    dataset = SimpleNamespace(
+        merged=pd.DataFrame({
+            "MFN": ["1", "2", "3"],
+            "YR": [2025, 2025, 2025],
+            "Narrative": [
+                "Driver was aggressive and tailgating.",
+                "Vehicle departed the roadway.",
+                "Hit and run, vehicle fled the scene.",
+            ],
+            "agressive": ["0", "0", "0"],
+            "RoadwayDeparture": ["0", "1", "0"],
+            "Hit&RunIndicator": ["N", "N", "N"],
+        }),
+    )
+
+    evidence = NarrativeTabularFactorRule().evaluate(dataset, cfg).evidence
+
+    assert [item.mfn for item in evidence] == ["1", "3"]
+    assert evidence[0].supporting_values["tabular_field"] == "agressive"
+    assert evidence[1].supporting_values["tabular_field"] == "Hit&RunIndicator"
 
 
 def test_temporal_rule_checks_valid_date_year_and_configured_weekday():

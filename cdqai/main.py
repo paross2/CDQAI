@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from __future__ import annotations
 
 import argparse
@@ -55,14 +55,14 @@ def log_banner(logger, config, subtitle: str | None = None) -> None:
 def _create_dated_output_directory(config, run_time: datetime | None = None) -> Path:
     timestamp = (run_time or datetime.now()).strftime("%m-%d-%Y_%I%M%p").upper()
     output_root = config.outputs_dir
-    output_dir = output_root / f"CDQAI_TestRun-{timestamp}"
+    output_dir = output_root / f"CDQAI-Results-{timestamp}"
     if output_dir.exists():
         raise FileExistsError(f"Run output directory already exists: {output_dir}")
 
     output_root.mkdir(parents=True, exist_ok=True)
     previous_runs = sorted({
         path
-        for pattern in ("CDQAI_TestRun-*", "test_run_live_*")
+        for pattern in ("CDQAI-Results-*", "CDQAI-*", "CDQAI_TestRun-*", "test_run_live_*")
         for path in output_root.glob(pattern)
         if path.is_dir()
     })

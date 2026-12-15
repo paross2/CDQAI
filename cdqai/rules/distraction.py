@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from __future__ import annotations
 
 import hashlib
@@ -134,6 +134,9 @@ class NarrativeDistractionFactorRule(BaseDatasetRule):
                     narrative_field: text[:500],
                     "narrative_spans": spans,
                     "matching_human_factor_codes": sorted(allowed_codes),
+                    "narrative_tabular_conflict_category": "Human Factors",
+                    "narrative_tabular_conflict_categories": ["Human Factors"],
+                    "narrative_tabular_conflict_types": ["Distraction / Phone Use"],
                 },
                 source_family="Rule",
             ))

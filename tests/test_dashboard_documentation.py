@@ -1,8 +1,11 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from copy import deepcopy
 
 from cdqai.core.config import CDQAIConfig, load_config
-from cdqai.reports.dashboard_report import build_how_cdqai_works_html
+from cdqai.reports.dashboard_report import (
+    build_deterministic_phrase_reference_html,
+    build_how_cdqai_works_html,
+)
 
 
 def _with_thresholds(**updates: float) -> CDQAIConfig:
@@ -38,3 +41,17 @@ def test_dashboard_documentation_discloses_deterministic_synthesis():
     assert "Unmapped crash severity" in explanation
     assert "unmapped factor codes are reported" in explanation
     assert "multiple rules alone do not increase source diversity" in explanation
+
+
+def test_dashboard_documentation_lists_deterministic_human_factor_phrases():
+    reference = build_deterministic_phrase_reference_html(load_config())
+
+    assert "Distraction and phone use" in reference
+    assert "<code>texting</code>" in reference
+    assert "<code>looking down at</code>" in reference
+    assert "<code>distracted</code>" in reference
+    assert "<code>ruled out</code>" in reference
+    assert "approximately 80 characters" in reference
+    assert "Direct narrative/tabular factor comparisons" in reference
+    assert "Human Factors" in reference
+    assert "Crash Context" in reference

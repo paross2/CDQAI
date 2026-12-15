@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 person_severity:
   enabled: false
   table: "YOUR_DATABASE.YOUR_SCHEMA.YOUR_PERSON_DATA_SOURCE"
@@ -69,7 +69,7 @@ factor_review:
 project:
   name: "Crash Data Quality Artificial Intelligence"
   short_name: "CDQAI"
-  version: "2.5.2"
+  version: "2.6.0"
   milestone: "AI Powered Crash Data Anomaly Detector"
 
 paths:
@@ -203,6 +203,9 @@ rules:
     enabled: true
     year_field: "YR"
     matching_human_factor_codes: ["02", "04"]
+
+  narrative_tabular_factor_conflicts:
+    enabled: true
 
   temporal_consistency:
     enabled: true

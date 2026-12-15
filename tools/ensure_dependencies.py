@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 """Install missing runtime packages declared in requirements.txt."""
 from __future__ import annotations
 
@@ -43,13 +43,16 @@ def missing_requirements(
 
 
 def main() -> int:
+    quiet = "--quiet" in sys.argv[1:]
     requirements = ROOT / "requirements.txt"
     missing = missing_requirements(requirements.read_text(encoding="utf-8"))
     if not missing:
-        print("All declared runtime dependencies are available.")
+        if not quiet:
+            print("All declared runtime dependencies are available.")
         return 0
 
-    print("Installing missing runtime dependencies: " + ", ".join(missing), flush=True)
+    if not quiet:
+        print("Installing missing runtime dependencies: " + ", ".join(missing), flush=True)
     subprocess.run(
         [sys.executable, "-m", "pip", "install", *missing],
         check=True,
@@ -62,7 +65,8 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print("Missing runtime dependencies installed successfully.")
+    if not quiet:
+        print("Missing runtime dependencies installed successfully.")
     return 0
 
 

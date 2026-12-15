@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from pathlib import Path
 import pytest
 from tools.verify_release import verification_workspace

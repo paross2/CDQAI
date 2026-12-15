@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.2 -->
+<!-- CDQAI file version: 2.6.0 -->
 # CDQAI Architecture
 
 CDQAI is organized around stable architectural layers rather than temporary sprint folders.

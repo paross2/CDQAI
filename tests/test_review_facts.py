@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from cdqai.evidence.objects import Evidence
 from cdqai.evidence.severity import Severity
 from cdqai.findings.review_facts import build_review_facts

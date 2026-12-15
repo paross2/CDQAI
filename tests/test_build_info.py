@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from pathlib import Path
 
 from cdqai.core import build_info
@@ -27,6 +27,30 @@ def test_current_release_files_do_not_use_stale_version():
         text = path.read_text(encoding="utf-8")
         assert "2.0.2" not in text, path
         assert "2.1.0" not in text, path
+
+def test_launcher_banner_logo_is_aligned_and_shows_release_date():
+    root = Path(__file__).resolve().parents[1]
+    launcher = (root / "Run_CDQAI.bat").read_text(encoding="utf-8")
+    logo_rows = [
+        " ###  ####   ###   ###  #####",
+        "#     #   # #   # #   #   #  ",
+        "#     #   # #   # #####   #  ",
+        "#     #   # #  ## #   #   #  ",
+        " ###  ####   ###\\ #   # #####",
+    ]
+
+    assert all(len(row) == 29 for row in logo_rows)
+    positions = [launcher.index(row) for row in logo_rows]
+    assert positions == sorted(positions)
+    assert launcher.index("Copyright (c) Paul Ross") < launcher.index(
+        "Date Last Updated: December 15, 2026"
+    )
+    assert "============================================================' -ForegroundColor Green" in launcher
+    assert "'Crash Data Quality Artificial Intelligence (CDQAI)' -ForegroundColor Green" in launcher
+    assert "All declared runtime dependencies are available.' -ForegroundColor Green" in launcher
+    assert "Release file versions are synchronized.' -ForegroundColor Green" in launcher
+    assert "Open Dashboard" in launcher
+    assert "Runtime: ' + $runtime" in launcher
 
 
 def test_ai_stack_packages_are_reported():

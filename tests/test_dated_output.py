@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from copy import deepcopy
 from datetime import datetime
 
@@ -23,7 +23,7 @@ def test_dated_output_uses_requested_name_and_redirects_config(tmp_path):
         config, datetime(2026, 11, 17, 10, 50)
     )
 
-    assert output_dir == tmp_path / "outputs" / "CDQAI_TestRun-11-17-2026_1050AM"
+    assert output_dir == tmp_path / "outputs" / "CDQAI-Results-11-17-2026_1050AM"
     assert output_dir.is_dir()
     assert config.outputs_dir == output_dir
 
@@ -31,9 +31,9 @@ def test_dated_output_uses_requested_name_and_redirects_config(tmp_path):
 @pytest.mark.parametrize(
     ("run_time", "expected_name"),
     [
-        (datetime(2026, 11, 17, 0, 5), "CDQAI_TestRun-11-17-2026_1205AM"),
-        (datetime(2026, 11, 17, 12, 5), "CDQAI_TestRun-11-17-2026_1205PM"),
-        (datetime(2026, 11, 17, 15, 8), "CDQAI_TestRun-11-17-2026_0308PM"),
+        (datetime(2026, 11, 17, 0, 5), "CDQAI-Results-11-17-2026_1205AM"),
+        (datetime(2026, 11, 17, 12, 5), "CDQAI-Results-11-17-2026_1205PM"),
+        (datetime(2026, 11, 17, 15, 8), "CDQAI-Results-11-17-2026_0308PM"),
     ],
 )
 def test_dated_output_uses_twelve_hour_time_and_meridiem(tmp_path, run_time, expected_name):

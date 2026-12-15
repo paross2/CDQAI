@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.2 -->
+<!-- CDQAI file version: 2.6.0 -->
 # CDQAI 2.5.0 — Contributing-Factor Review
 
 ## What changed

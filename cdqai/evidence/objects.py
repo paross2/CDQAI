@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from __future__ import annotations
 
 from dataclasses import dataclass, field

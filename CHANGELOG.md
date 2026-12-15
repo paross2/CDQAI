@@ -1,7 +1,14 @@
-<!-- CDQAI file version: 2.5.2 -->
+<!-- CDQAI file version: 2.6.0 -->
 # Changelog
 
 ## Unreleased
+
+## 2.6.0 - Narrative/Tabular Review and Run Experience
+
+- Adds explicit narrative-versus-tabular review checks for direct crash-field concepts across Human, Environmental, Vehicle, and Crash Context groups; only explicit opposing values are flagged.
+- Adds specific conflict-type filters and an expandable phrase reference to the dashboard, with visible loading/filtering statuses.
+- Improves the Windows launcher with a live elapsed timer, a run-result popup with dashboard/log actions, descriptive dated output folders, and colored status/log output.
+- Documents the current deterministic phrase checks and preserves exact narrative spans for analyst review.
 
 ## 2.5.2 - AI Powered Crash Data Anomaly Detector
 

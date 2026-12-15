@@ -1,7 +1,7 @@
-<!-- CDQAI file version: 2.5.2 -->
+<!-- CDQAI file version: 2.6.0 -->
 # CDQAI — Crash Data Quality Artificial Intelligence
 
-**Version 2.5.2 — AI Powered Crash Data Anomaly Detector**
+**Version 2.6.0 — AI Powered Crash Data Anomaly Detector**
 
 CDQAI is a Kentucky-focused, AI-assisted crash-data review platform developed for the Kentucky Transportation Center. It combines transparent deterministic rules with structured and narrative anomaly models to identify records that warrant analyst review.
 
@@ -14,9 +14,11 @@ person-severity review, plus deterministic data-quality checks for configured
 crash severity codes, person-record keys and injury-severity codes, and factor
 code domains and consistency. **All Findings** is paginated for a more responsive
 dashboard. Factor filters use codes present in configured local tables only; a
-separate placeholder marks general narrative-derived factor extraction. A narrow
-phone/distraction phrase check can still create an exact-span review finding when
-matching factor data is loaded. CDQAI retains
+separate narrative/tabular conflict filter covers explicit comparisons for
+selected Human, Environmental, Vehicle, and Crash Context fields. The dashboard
+shows the exact conflict types and phrase-check guidance; these are review leads,
+not proof that a value is wrong. Phone/distraction matches retain exact spans.
+CDQAI retains
 [yellow narrative highlights](docs/NARRATIVE_HIGHLIGHTS.md), with exact rule matches
 and bounded model sentence sensitivity while retaining the full text.
 
@@ -136,7 +138,7 @@ Explanations are assembled from existing evidence messages. Duplicate messages a
 
 CDQAI exports record-level evidence, synthesized findings, actionable and top-priority queues, annual findings summaries, model scores, run-level statistics, and an HTML dashboard. Annual summaries use the crash year associated with each MFN when a supported year field is available.
 
-## Run Version 2.5.2 on Windows
+## Run Version 2.6.0 on Windows
 
 Close any open output CSV files, then double-click:
 
@@ -176,7 +178,7 @@ Or run:
 
 Model percentiles measure relative unusualness within the analyzed dataset; they are not probabilities of error. Crash data alone cannot fully measure accessibility, timeliness, or cross-system integration. Those characteristics require operational or external-system information beyond the crash record itself.
 
-See `docs/USER_GUIDE.md`, `docs/TECHNICAL_ARCHITECTURE.md`, and `docs/RELEASE_NOTES_2.5.2.md` for additional detail.
+See `docs/USER_GUIDE.md`, `docs/TECHNICAL_ARCHITECTURE.md`, and `docs/RELEASE_NOTES_2.6.0.md` for additional detail.
 
 
 ## Authorship, Funding, and Licensing

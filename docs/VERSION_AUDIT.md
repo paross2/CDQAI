@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.2 -->
+<!-- CDQAI file version: 2.6.0 -->
 # Version audit - 2026-10-01
 
 Audit baseline: commit `0934052`, published software release **2.3.5**.

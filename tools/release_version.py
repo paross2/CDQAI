@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 """Synchronize reviewed public text files without opening private inputs."""
 from __future__ import annotations
 
@@ -130,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", help="Set a new MAJOR.MINOR.PATCH release and synchronize current files")
     parser.add_argument("--check", action="store_true", help="Report stale file versions without writing")
     parser.add_argument("--check-git", action="store_true", help="Check that every tracked filename has a release policy; requires Git")
+    parser.add_argument("--quiet", action="store_true", help="Suppress status text for launcher-owned colored output")
     args = parser.parse_args(argv)
     if (args.check or args.check_git) and args.version:
         parser.error("Use --version to update, then --check to verify")
@@ -143,11 +144,13 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(2, f"Version check failed: {exc}\n")
-    for relative in changes:
-        print(("Stale: " if args.check or args.check_git else "Updated: ") + relative)
+    if not args.quiet:
+        for relative in changes:
+            print(("Stale: " if args.check or args.check_git else "Updated: ") + relative)
     if (args.check or args.check_git) and changes:
         return 1
-    print("Release file versions are synchronized.")
+    if not args.quiet:
+        print("Release file versions are synchronized.")
     return 0
 
 

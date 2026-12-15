@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from cdqai.main import main
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 .gitignore
 AGENTS.md
 AUTHORS.md
@@ -63,6 +63,7 @@ cdqai/rules/__init__.py
 cdqai/rules/base.py
 cdqai/rules/completeness.py
 cdqai/rules/distraction.py
+cdqai/rules/narrative_factors.py
 cdqai/rules/engine.py
 cdqai/rules/injury.py
 cdqai/rules/narrative_quality.py
@@ -95,6 +96,7 @@ requirements-dev.txt
 Run_CDQAI.bat
 run_cdqai.py
 tests/test_build_info.py
+tests/test_logger.py
 tests/test_config.py
 tests/test_context_dvmt.py
 tests/test_dashboard_documentation.py
@@ -142,8 +144,10 @@ docs/VERSION_AUDIT.md
 tools/verify_release.py
 tests/test_verification_cleanup.py
 tools/ensure_dependencies.py
+tools/run_with_timer.py
 tests/test_dashboard_browser.py
 tests/test_dated_output.py
+tests/test_run_with_timer.py
 cdqai/detectors/narrative_chunks.py
 tests/test_full_narratives.py
 docs/RELEASE_NOTES_2.3.6.md
@@ -151,6 +155,7 @@ docs/RELEASE_NOTES_2.4.0.md
 docs/RELEASE_NOTES_2.5.0.md
 docs/RELEASE_NOTES_2.5.1.md
 docs/RELEASE_NOTES_2.5.2.md
+docs/RELEASE_NOTES_2.6.0.md
 docs/RELEASE_NOTES_2.3.7.md
 .github/workflows/release.yaml
 tools/publish_github_release.py

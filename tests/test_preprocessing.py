@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 import pandas as pd
 from cdqai.data.preprocessing import normalize_mfn
 

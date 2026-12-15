@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.2 -->
+<!-- CDQAI file version: 2.6.0 -->
 # Person severity reconciliation
 
 The configured crash-severity field remains the source used for priority

@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from __future__ import annotations
 
 import logging
@@ -11,6 +11,7 @@ from cdqai.evidence.objects import Evidence
 from cdqai.rules.base import BaseRule
 from cdqai.rules.completeness import RequiredFieldCompletenessRule
 from cdqai.rules.distraction import NarrativeDistractionFactorRule
+from cdqai.rules.narrative_factors import NarrativeTabularFactorRule
 from cdqai.rules.injury import NarrativeInjuryConflictRule
 from cdqai.rules.narrative_quality import MissingNarrativeRule, SparseNarrativeRule
 from cdqai.rules.validity import (
@@ -36,6 +37,7 @@ DATASET_RULES = (
     FactorCodeValidityRule,
     FactorNoneDetectedConflictRule,
     NarrativeDistractionFactorRule,
+    NarrativeTabularFactorRule,
     DuplicateCrashRecordRule,
 )
 

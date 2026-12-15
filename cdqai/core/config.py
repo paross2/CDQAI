@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 from __future__ import annotations
 
 from copy import deepcopy
@@ -190,6 +190,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "enabled": True,
             "matching_human_factor_codes": ["02", "04"],
             "year_field": "YR",
+        },
+        "narrative_tabular_factor_conflicts": {
+            "enabled": True,
         },
         "temporal_consistency": {
             "enabled": True,

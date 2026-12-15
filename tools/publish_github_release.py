@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 """Validate a main-branch version bump and publish its GitHub release."""
 from __future__ import annotations
 

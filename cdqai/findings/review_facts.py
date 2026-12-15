@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.2
+# CDQAI file version: 2.6.0
 """Deterministic analyst review facts derived from recorded evidence."""
 from __future__ import annotations
 
