@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 from tools.run_with_timer import format_elapsed, run_command
 
 

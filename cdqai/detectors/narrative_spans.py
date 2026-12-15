@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 """Bounded sentence-removal sensitivity against the fitted narrative model."""
 import hashlib
 import re

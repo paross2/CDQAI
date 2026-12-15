@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 """Optional person-severity review; crash-level severity remains authoritative."""
 from __future__ import annotations
 

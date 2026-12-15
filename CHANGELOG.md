@@ -1,7 +1,13 @@
-<!-- CDQAI file version: 2.6.0 -->
+<!-- CDQAI file version: 2.6.1 -->
 # Changelog
 
 ## Unreleased
+
+## 2.6.1 - Narrative/Structured Data Transparency
+
+- Renames the visible conflict filter and deterministic reference to Narrative/Structured Data and highlights the potential-conflicts box with a review disclaimer.
+- Expands the reference into factor-domain headings and specific-factor sections, listing every configured narrative phrase, structured field alias, accepted presence/absence value, comparison rule, and limitation.
+- Clarifies that the phone/distraction check uses a separate coded-factor lookup and bounded local-negation guard.
 
 ## 2.6.0 - Narrative/Tabular Review and Run Experience
 

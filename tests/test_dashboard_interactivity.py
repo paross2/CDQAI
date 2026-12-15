@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 import json
 import logging
 
@@ -50,11 +50,14 @@ def test_all_findings_table_includes_filters_and_unique_table_id():
     assert 'background:#1d4ed8;border-color:#1d4ed8;color:white' in rendered
     assert 'background:#15803d;border-color:#15803d;color:white' in rendered
     assert 'background:#6b21a8;border-color:#6b21a8;color:white' in rendered
-    assert "Tabular factor data not loaded." in rendered
+    assert "Structured factor data not loaded." in rendered
     assert 'type="checkbox" class="factor-option" value="01"' not in rendered
-    assert "Tabular coded factors" in rendered
-    assert "These filters use only factor codes present in the configured tabular data" in rendered
-    assert "Narrative/tabular conflicts" in rendered
+    assert "Structured coded factors" in rendered
+    assert "These filters use only factor codes present in the configured structured data" in rendered
+    assert "Potential Conflicts between Narrative and Structured Data" in rendered
+    assert "deterministic narrative phrase checks disagree with a recognized structured value" in rendered
+    assert "do not claim that either source is correct" in rendered
+    assert "Deterministic Narrative/Structured Data Reference" in rendered
     assert "Human Factors" in rendered
     assert "Environmental Factors" in rendered
     assert "Vehicle Factors" in rendered
@@ -75,6 +78,7 @@ def test_all_findings_table_includes_filters_and_unique_table_id():
     assert '@media(max-width:850px)' in rendered
     assert '@media(max-width:560px)' in rendered
     assert 'border:1px solid #d8dee5;border-radius:5px;background:white' in rendered
+    assert 'border:1px solid #f0cdd4;border-radius:5px;background:#fff5f7' in rendered
     assert 'border:1px solid #b42318;border-radius:5px;background:#b42318;color:white' in rendered
     assert 'max-height:300px;overflow:auto' in rendered
     assert 'narrative-conflict-match-all' in rendered

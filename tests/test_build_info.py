@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 from pathlib import Path
 
 from cdqai.core import build_info

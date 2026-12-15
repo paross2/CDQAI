@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.6.0 -->
+<!-- CDQAI file version: 2.6.1 -->
 # Deterministic analyst review context and priority
 
 Finding explanations, recorded review context, and recommendations are generated

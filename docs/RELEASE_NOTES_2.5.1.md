@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.6.0 -->
+<!-- CDQAI file version: 2.6.1 -->
 # CDQAI 2.5.1 — Public Configuration Privacy
 
 ## What changed

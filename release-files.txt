@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 .gitignore
 AGENTS.md
 AUTHORS.md
@@ -156,6 +156,7 @@ docs/RELEASE_NOTES_2.5.0.md
 docs/RELEASE_NOTES_2.5.1.md
 docs/RELEASE_NOTES_2.5.2.md
 docs/RELEASE_NOTES_2.6.0.md
+docs/RELEASE_NOTES_2.6.1.md
 docs/RELEASE_NOTES_2.3.7.md
 .github/workflows/release.yaml
 tools/publish_github_release.py

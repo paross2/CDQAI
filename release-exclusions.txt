@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 # Historical documents, external data, and retired files are excluded from automatic version synchronization.
 # All published text must still be privacy-reviewed; only the workbook data remains unchanged.
 # Retired optional local Llama/Ollama drafting and setup files (removed in 2.5.2):

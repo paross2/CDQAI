@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 """Synchronize reviewed public text files without opening private inputs."""
 from __future__ import annotations
 

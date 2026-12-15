@@ -1,5 +1,5 @@
-<!-- CDQAI file version: 2.6.0 -->
-# CDQAI 2.6.0 User Guide
+<!-- CDQAI file version: 2.6.1 -->
+# CDQAI 2.6.1 User Guide
 
 ## Purpose
 
@@ -20,7 +20,7 @@ The rule layer identifies observable conditions:
 - null or blank configured required fields;
 - potential injury conflicts between positive narrative language and configured coded no-injury values, with common local negations excluded;
 - explicit, non-negated phone-use or distraction language without matching human-factor codes, when factor review is enabled; exact phrases are shown for review and are not treated as proof of causation;
-- explicit narrative-versus-tabular conflicts for configured direct factors, including aggressive driving, DUI impairment, lane departure, hit-and-run, speeding, vehicle maneuver/direction, crash manner, traffic control, construction, CMV involvement, collision object, and junction relationship; unknown or blank tabular values remain unresolved;
+- explicit Narrative/Structured Data conflicts for configured direct factors, including aggressive driving, DUI impairment, lane departure, hit-and-run, speeding, vehicle maneuver/direction, crash manner, traffic control, construction, CMV involvement, collision object, and junction relationship; unknown or blank structured values remain unresolved;
 - nonblank crash-severity values not represented in the configured severity mapping;
 - optional person-record checks for missing or duplicate unit/person keys and blank or currently unmapped injury-severity codes; and
 - person-versus-crash injury/fatality count comparisons only when matched person records, keys, severities, and both crash counts are complete;
@@ -53,7 +53,7 @@ Narratives are transformed into semantic embeddings using `sentence-transformers
 
 ### Evidence thresholds
 
-Default Version 2.6.0 thresholds are:
+Default Version 2.6.1 thresholds are:
 
 - Structured Anomaly: 99.0th percentile
 - Narrative Anomaly: 99.0th percentile
@@ -118,7 +118,7 @@ Only MFN, year, and factor-code columns are projected from those tables. Use
 generic placeholders in shared configuration; do not put local server names,
 credentials, crash records, or training data in the repository.
 
-In **All Findings**, tabular coded-factor filters include only codes present in
+In **All Findings**, structured coded-factor filters include only codes present in
 the configured factor tables; they do not inspect narrative text. Each category
 filter supports multiple selected codes.
 Within each category, selections match any selected code by default (**Any
@@ -127,13 +127,17 @@ code. Active filters across categories are combined with AND, regardless of
 each category's mode. Record details show the coded factor codes and
 descriptions. Code 97 is **Other** and code 99 is **None Detected**.
 
-The **Narrative/tabular conflicts** section separately filters direct
-narrative-versus-tabular review signals by specific factor type, grouped into
+The **Potential Conflicts between Narrative and Structured Data** panel is
+shaded pale pink as a review cue. It separately filters direct
+narrative-versus-structured-data signals by specific factor type, grouped into
 Human, Environmental, Vehicle, and Crash Context columns. Selections support
-Any (OR) or All (AND). These are explicit phrase checks, not general narrative
-extraction or proof of error. The expandable dashboard reference lists the
-phrases and local-negation behavior. Factor data that was not loaded is
-identified as unavailable, not interpreted as “None Detected.”
+Any (OR) or All (AND); selected conflict types are combined with other active
+filters using AND. The disclaimer and expandable **Deterministic
+Narrative/Structured Data Reference** clarify that these are explicit phrase
+checks, not general narrative extraction, a determination of which source is
+correct, or proof of causation. The reference lists phrases, structured-field
+aliases, recognized values, and matching limitations. Factor data that was not
+loaded is identified as unavailable, not interpreted as “None Detected.”
 
 ## Priority Levels
 

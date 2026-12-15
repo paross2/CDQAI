@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 from cdqai.rules.base import BaseRule, RuleResult
 from cdqai.rules.engine import RuleEngine
 

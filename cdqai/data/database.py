@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 from __future__ import annotations
 import logging, urllib.parse
 import pandas as pd

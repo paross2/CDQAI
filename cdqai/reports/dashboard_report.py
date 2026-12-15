@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 from __future__ import annotations
 
 import html
@@ -18,7 +18,11 @@ from cdqai.findings.finding import Finding
 from cdqai.findings.severity_context import GROUPS, priority_settings
 from cdqai.kentucky.factor_codes import FACTOR_CATALOGS, factor_description, normalize_factor_code
 from cdqai.reports.review_selection import REVIEW_CONTROLS, REVIEW_SCRIPT
-from cdqai.rules.narrative_factors import NARRATIVE_CONFLICT_FILTER_TYPES
+from cdqai.rules.narrative_factors import (
+    DIRECT_NARRATIVE_FACTORS,
+    DirectNarrativeFactor,
+    NARRATIVE_CONFLICT_FILTER_TYPES,
+)
 from cdqai.reports.finding_report import _year_map
 
 
@@ -75,7 +79,7 @@ def _factor_detail_html(
     factor_data_loaded: bool,
 ) -> str:
     if not factor_data_loaded:
-        coded = '<p class="loading-note">Tabular coded factor data was not loaded. Configure and enable factor review to show these records.</p>'
+        coded = '<p class="loading-note">Structured coded-factor data was not loaded. Configure and enable factor review to show these records.</p>'
     elif not year:
         coded = '<p class="loading-note">The crash year is unavailable, so factor rows cannot be matched safely.</p>'
     else:
@@ -95,10 +99,10 @@ def _factor_detail_html(
         if not found:
             coded = '<p class="loading-note">No factor codes matched this MFN and crash year.</p>' + coded
     return (
-        f'<div class="detail-wide coded-factors"><h4>Tabular coded factors</h4>{coded}</div>'
+        f'<div class="detail-wide coded-factors"><h4>Structured coded factors</h4>{coded}</div>'
         '<div class="detail-wide narrative-derived-factors"><h4>Narrative-derived factors</h4>'
         '<p class="loading-note">Placeholder — narrative-derived factor detection is not implemented. '
-        'This section is separate from the tabular coded-factor filters.</p></div>'
+        'This section is separate from the structured coded-factor filters.</p></div>'
     )
 
 
@@ -121,7 +125,7 @@ def _factor_filter_html(factor_type: str, lookup: dict[tuple[str, str, str], lis
         for code in sorted(codes)
     )
     state = "" if loaded else ' aria-disabled="true"'
-    load_note = "" if loaded else '<p class="loading-note">Tabular factor data not loaded. Configure and enable factor review.</p>'
+    load_note = "" if loaded else '<p class="loading-note">Structured factor data not loaded. Configure and enable factor review.</p>'
     return (
         f'<details class="factor-filter" data-factor-type="{factor_type}" data-label="{html.escape(catalog["label"])}"{state}>'
         f'<summary>All {html.escape(catalog["label"])}</summary>'
@@ -479,7 +483,7 @@ def _findings_table(
 .finding-filters .factor-filter-vehicle .factor-filter-title,.finding-filters .factor-filter-vehicle .factor-filter>summary{{background:#6b21a8;border-color:#6b21a8;color:white}}
 .finding-filters .factor-filter-section h4{{margin:0;color:#17365d}}
 .finding-filters .factor-filter-section>p{{margin:2px 0 8px;font-size:12px;color:#596673}}
-.finding-filters .narrative-conflict-section{{padding:10px;border:1px solid #d8dee5;border-radius:5px;background:#fff}}
+.finding-filters .narrative-conflict-section{{padding:10px;border:1px solid #f0cdd4;border-radius:5px;background:#fff5f7}}
 .finding-filters .narrative-conflict-section h4{{margin:0;color:#17365d}}
 .finding-filters .narrative-conflict-section>p{{margin:2px 0 8px;font-size:12px;color:#596673}}
 .finding-filters .narrative-conflict-row{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
@@ -512,17 +516,17 @@ def _findings_table(
 <label>Minimum confidence<input type="number" class="filter-confidence-min" min="0" max="100" step="0.1" placeholder="0"></label>
 <label>Maximum confidence<input type="number" class="filter-confidence-max" min="0" max="100" step="0.1" placeholder="100"></label>
 </div>
-<div class="factor-filter-section"><h4>Tabular coded factors</h4><p>These filters use only factor codes present in the configured tabular data; narrative text is not used.</p>
+<div class="factor-filter-section"><h4>Structured coded factors</h4><p>These filters use only factor codes present in the configured structured data; narrative text is not used.</p>
 <div class="factor-filter-row">
 {factor_filters}
 </div>
 </div>
-<div class="narrative-conflict-section"><h4>Narrative/tabular conflicts</h4><p>Filter crashes with explicit narrative-versus-tabular conflicts. Categories describe the review domain, not proof of an incorrect code.</p>
+<div class="narrative-conflict-section"><h4>Potential Conflicts between Narrative and Structured Data</h4><p>These filters surface records where deterministic narrative phrase checks disagree with a recognized structured value. They do not claim that either source is correct or that a factor caused the crash; they flag records for additional analyst review. See the <strong>Deterministic Narrative/Structured Data Reference</strong> above for phrase lists, value mappings, limitations, and filter behavior.</p>
 <div class="factor-filter-actions narrative-conflict-controls">
 <button type="button" class="narrative-conflict-select-all">Select all</button>
 <button type="button" class="narrative-conflict-clear">Clear</button>
 <label class="factor-match-all-label"><span>Any (OR)</span>
-<input type="checkbox" class="narrative-conflict-match-all" aria-label="Require all selected conflict categories">
+<input type="checkbox" class="narrative-conflict-match-all" aria-label="Require all selected conflict types">
 <span>All (AND)</span></label></div>
 <div class="narrative-conflict-row">{conflict_options}</div></div>
 <div class="filter-footer"><button type="button" class="clear-filters">Clear filters</button><span class="filter-count loading-status" aria-live="polite">Loading findings…</span></div></div>'''
@@ -541,7 +545,7 @@ def _pct(value: float) -> str:
 
 
 def build_deterministic_phrase_reference_html(config: CDQAIConfig) -> str:
-    """Return a concise, expandable reference for deterministic narrative phrases."""
+    """Return the phrase and structured-value logic used by conflict filters."""
     rules = config.raw.get("rules", {})
     distraction_cfg = rules.get("narrative_distraction_factor", {})
     direct_conflict_enabled = bool(
@@ -555,29 +559,70 @@ def build_deterministic_phrase_reference_html(config: CDQAIConfig) -> str:
         for code in distraction_cfg.get("matching_human_factor_codes", ["02", "04"])
     )
     status = "Enabled in this run" if distraction_enabled else "Not active in this run"
+    domains = ("Human Factors", "Environmental Factors", "Vehicle Factors", "Crash Context")
 
-    return f'''
-<h3>Direct narrative/tabular factor comparisons</h3>
-<p><strong>{"Enabled in this run" if direct_conflict_enabled else "Not active in this run"}.</strong> The rule compares explicit narrative language only with an explicit, opposing tabular value. Blank, unknown, or unmapped values are not declared conflicts.</p>
-<ul>
-<li><strong>Human Factors:</strong> aggressive driving action; aggressive-driving relationship; DUI impairment; lane departure; hit-and-run; speeding.</li>
-<li><strong>Vehicle Factors:</strong> vehicle maneuver; vehicle travel direction; commercial-motor-vehicle relationship.</li>
-<li><strong>Environmental Factors:</strong> traffic-control type; construction; relationship to junction.</li>
-<li><strong>Crash Context:</strong> manner of crash; collision object.</li>
-</ul>
-<p>Examples include narrative terms for <code>aggressive</code>, <code>DUI</code>, <code>lane departure</code>, <code>hit and run</code>, <code>speeding</code>, <code>backing</code> or <code>turning</code>, <code>northbound</code>/<code>southbound</code>/<code>eastbound</code>/<code>westbound</code>, <code>rear-end</code>, <code>stop sign</code> or <code>traffic signal</code>, <code>construction zone</code>, <code>tractor trailer</code>, <code>pedestrian</code>, and <code>intersection</code>. Negative wording such as <code>not speeding</code>, <code>sober</code>, <code>remained at the scene</code>, or <code>no construction</code> may be compared in the opposite direction.</p>
-<p class="attribution-note">Direct comparisons are coding-review leads. They do not decide which source is correct or establish cause.</p>
+    def render_factor(spec: DirectNarrativeFactor) -> str:
+        field = spec["field"]
+        aliases = tuple(spec.get("aliases", ()))
+        candidates = (field, *aliases)
+        candidate_text = " → ".join(f"<code>{html.escape(name)}</code>" for name in candidates)
 
-<h3>Distraction and phone use</h3>
-<p><strong>{status}.</strong> This rule reviews narratives against Human Factor codes <code>{html.escape(distraction_codes)}</code>. It preserves an exact matched passage; it does not establish driver identity or causation.</p>
+        def render_terms(terms: tuple[str, ...]) -> str:
+            return ", ".join(f"<code>{html.escape(term)}</code>" for term in terms)
+
+        positive = spec["positive"]
+        negative = spec["negative"]
+        return (
+            '<article class="reference-factor">'
+            f'<h4>{html.escape(field)}</h4>'
+            f'<p>{html.escape(spec["description"])}</p>'
+            f'<p><strong>Structured field lookup:</strong> {candidate_text}. '
+            'The first candidate column present in the merged crash data is used.</p>'
+            '<ul>'
+            f'<li><strong>Narrative phrases treated as present:</strong> {render_terms(positive.terms)}.</li>'
+            f'<li><strong>Narrative phrases treated as absent:</strong> {render_terms(negative.terms)}.</li>'
+            '</ul></article>'
+        )
+
+    domain_sections = []
+    for domain in domains:
+        factors = [
+            render_factor(spec)
+            for spec in DIRECT_NARRATIVE_FACTORS
+            if spec["category"] == domain
+        ]
+        if domain == "Human Factors":
+            factors.append(f'''
+<article class="reference-factor">
+<h4>Distraction / Phone Use</h4>
+<p><strong>{status}.</strong> Unlike the direct field comparisons, this check looks for an explicit, non-negated narrative mention and then checks whether any configured matching Human Factor code is present for the same crash and year. The configured codes for this run are <code>{html.escape(distraction_codes)}</code>; a mention without one of those codes becomes a review finding.</p>
 <ul>
-<li><strong>Direct texting terms:</strong> <code>texting</code>, <code>texted</code>, <code>text message</code>, or <code>text messages</code>.</li>
-<li><strong>Actions involving a device:</strong> <code>using</code>, <code>talking on</code>, <code>looking at</code>, <code>looking down at</code>, <code>checking</code>, <code>reading</code>, or <code>typing on</code>, followed by an optional article (<code>a</code>, <code>the</code>, <code>his</code>, <code>her</code>, or <code>their</code>) and <code>cell phone</code>, <code>cellular phone</code>, <code>mobile phone</code>, <code>smartphone</code>, <code>phone</code>, or <code>device</code>.</li>
-<li><strong>Phone activity phrases:</strong> <code>phone use</code>, <code>phone usage</code>, <code>phone conversation</code>, or <code>phone call</code>, including the equivalent terms above for <code>phone</code>.</li>
+<li><strong>Texting phrases:</strong> <code>texting</code>, <code>texted</code>, <code>text message</code>, or <code>text messages</code>.</li>
+<li><strong>Device actions:</strong> <code>using</code>, <code>talking on</code>, <code>looking at</code>, <code>looking down at</code>, <code>checking</code>, <code>reading</code>, or <code>typing on</code>, followed by an optional article (<code>a</code>, <code>the</code>, <code>his</code>, <code>her</code>, or <code>their</code>) and a device term: <code>cell phone</code>, <code>cellular phone</code>, <code>mobile phone</code>, <code>smartphone</code>, <code>phone</code>, or <code>device</code>. Spaces and hyphens are accepted between the cell/mobile phone words.</li>
+<li><strong>Phone activity:</strong> a device term followed by <code>use</code>, <code>usage</code>, <code>conversation</code>, or <code>call</code>.</li>
 <li><strong>Distraction terms:</strong> <code>distract</code>, <code>distracted</code>, <code>distracting</code>, or <code>distraction</code>.</li>
 </ul>
-<p><strong>Local negation guard:</strong> a match is excluded when nearby wording indicates <code>no</code>, <code>not</code>, <code>never</code>, <code>denied</code>, <code>without</code>, or a contraction/phrase such as <code>didn't</code>, <code>doesn't</code>, <code>wasn't</code>, <code>weren't</code>, <code>was not</code>, <code>did not</code>, <code>does not</code>, or <code>ruled out</code>. Negation is local: it is checked within approximately 80 characters before or after the phrase, not across the entire narrative.</p>
-<p class="attribution-note">The distraction reference is a direct description of the deterministic rule in the current release. It is a coding-review lead, not field extraction or proof of causation.</p>
+<p><strong>Local negation guard:</strong> before a phrase, the rule checks the preceding 80 characters for <code>no</code>, <code>not</code>, <code>never</code>, <code>denied</code>, <code>denies</code>, <code>without</code>, <code>didn't</code>, <code>doesn't</code>, <code>wasn't</code>, or <code>weren't</code> within four words of the phrase. After a phrase, it checks the next 80 characters for <code>was not</code>, <code>were not</code>, <code>did not</code>, <code>does not</code>, <code>not</code>, <code>never</code>, <code>denied</code>, or <code>ruled out</code> immediately following it. This is a local pattern guard, not full sentence-level negation analysis.</p>
+</article>''')
+        domain_sections.append(
+            f'<section class="reference-domain"><h3>{html.escape(domain)}</h3>'
+            + "".join(factors)
+            + "</section>"
+        )
+
+    return f'''
+<h3>Narrative/Structured Data comparison logic</h3>
+<p><strong>{"Enabled in this run" if direct_conflict_enabled else "Not active in this run"}.</strong> Each direct factor uses the exact narrative phrases listed below. Matching is case-insensitive and uses whole-word boundaries; terms are literal, not stemming, synonym expansion, or semantic model output. For each factor, the first negative phrase found takes priority over positive phrases anywhere else in the narrative; otherwise the first positive phrase is used. If a narrative contains both kinds of wording, this rule does not resolve the context and the listed negative phrase wins.</p>
+<p>The structured column is selected from the ordered field names shown under each factor: the canonical field name is tried first, then its source-column aliases. The rule reads that column from the merged crash record; it does not apply a codebook or translate arbitrary category codes.</p>
+<ul>
+<li><strong>Structured present values:</strong> trimmed, case-insensitive exact values <code>y</code>, <code>yes</code>, <code>true</code>, <code>1</code>, <code>related</code>, <code>detected</code>, or <code>present</code>.</li>
+<li><strong>Structured absent values:</strong> trimmed, case-insensitive exact values <code>n</code>, <code>no</code>, <code>false</code>, <code>0</code>, <code>not related</code>, <code>none</code>, <code>none detected</code>, <code>unrelated</code>, or <code>absent</code>.</li>
+<li><strong>Speeding exception:</strong> any numeric value greater than zero is treated as present; the explicit absent values above, including <code>0</code>, are treated as absent.</li>
+<li><strong>Conflict condition:</strong> a finding is created only when the narrative state and structured state are both recognized and opposite. A missing column, blank value, unknown code, or unrecognized structured value is unresolved and does not create this finding.</li>
+</ul>
+<p><strong>How the filter works:</strong> select specific factor types below. <em>Any (OR)</em> is the default and keeps findings containing at least one selected type. <em>All (AND)</em> keeps findings containing every selected type. Active selections in this filter are combined with other dashboard filters using AND. The filter uses the conflict types already attached to findings; it does not re-interpret narrative text in the browser.</p>
+{"".join(domain_sections)}
+<p class="attribution-note">These deterministic matches are transparent review leads, not proof that the narrative or structured value is correct or that a factor caused the crash. Review the full report and applicable source documentation.</p>
 '''
 
 
@@ -662,7 +707,7 @@ def build_how_cdqai_works_html(config: CDQAIConfig) -> str:
 <li><strong>Unmapped crash severity:</strong> {severity_rule_description} nonblank values in configured field <code>{html.escape(severity_field)}</code> against the configured crash-severity code mapping, when the field is present. Unmapped values remain review signals; CDQAI does not infer a replacement.</li>
 <li><strong>Person-record integrity and codes:</strong> {person_review_description} matched person rows for missing or duplicate unit/person keys and blank or currently unmapped injury-severity codes. Code <code>09</code> remains unresolved rather than invalid.</li>
 <li><strong>Possible uncoded distraction:</strong> {"The enabled rule" if distraction_enabled else "When factor review and this rule are enabled, the rule"} checks explicit, locally non-negated phone-use or distraction phrases against Human Factor codes <code>{html.escape(distraction_codes)}</code>. It preserves the exact passage for review and does not establish driver identity or causation.</li>
-<li><strong>Direct narrative/tabular conflicts:</strong> {"The enabled rule" if factor_review_enabled else "When factor review and this rule are enabled, the rule"} compares explicit narrative terms for aggressive driving, DUI impairment, lane departure, hit-and-run, speeding, vehicle maneuver and direction, crash manner, traffic control, construction, CMV status, collision object, and junction relationship with explicit opposing tabular values. Unknown or blank values remain unresolved.</li>
+<li><strong>Direct Narrative/Structured Data conflicts:</strong> {"The enabled rule" if factor_review_enabled else "When factor review and this rule are enabled, the rule"} compares explicit narrative phrases for aggressive driving, DUI impairment, lane departure, hit-and-run, speeding, vehicle maneuver and direction, crash manner, traffic control, construction, CMV status, collision object, and junction relationship with explicit opposing structured values. Unknown or blank values remain unresolved.</li>
 <li><strong>Crash/person injury counts:</strong> {person_review_description} compares crash fields <code>{html.escape(injured_count_field)}</code> and <code>{html.escape(killed_count_field)}</code> with matched person severity counts only when person keys and severity values are complete.</li>
 <li><strong>Date/year consistency:</strong> {"The enabled rule" if temporal_enabled else "When enabled, the rule"} validates <code>{html.escape(temporal_date_field)}</code> using format <code>{html.escape(str(temporal_cfg.get("date_format", "%Y%m%d")))}</code> and compares its year with <code>{html.escape(temporal_year_field)}</code>. {"Weekday consistency is checked using the configured code map." if weekday_configured else "Weekday checks require an explicitly configured source-code map and are not active in this run."}</li>
 <li><strong>Repeated crash identifiers:</strong> {"The enabled rule" if duplicate_enabled else "When enabled, the rule"} checks repeated MFN/year groups in raw crash records. With merged-cache data, it flags only distinct configured crash attributes; exact duplicate source rows cannot be distinguished from join fan-out.</li>
@@ -851,7 +896,7 @@ def write_dashboard(dataset: CrashDataset, evidence: EvidenceCollection, finding
 <main><div class="note"><strong>Interpretation:</strong> CDQAI reports observable evidence and statistical unusualness. A finding is not a determination that a record is wrong. Analysts must review the underlying record and applicable business rules.</div>
 <section><h2>About This Run</h2><div class="cards">{cards}</div></section>
 <details class="accordion"><summary>How CDQAI Works</summary><div class="accordion-content">{explanation}</div></details>
-<details class="accordion"><summary>Deterministic Narrative/Tabular Factor Reference</summary><div class="accordion-content">{build_deterministic_phrase_reference_html(config)}</div></details>
+<details class="accordion"><summary>Deterministic Narrative/Structured Data Reference</summary><div class="accordion-content">{build_deterministic_phrase_reference_html(config)}</div></details>
 <details class="accordion"><summary>About CDQAI</summary><div class="accordion-content">{provenance}</div></details>
 <details class="accordion" open><summary>Top Actionable Findings</summary><div class="accordion-content"><div class="block-expansion-controls" data-table="top-findings-table"><button type="button" class="clear-filters expand-block" data-open="true">Expand all</button> <button type="button" class="clear-filters expand-block" data-open="false">Collapse all</button><span> Applies only to this block.</span></div><p>Expand a row for evidence agreement, recommended action, explanation, and sources. Click a column heading to sort.</p>{_findings_table(top, "top-findings-table", factor_lookup=factor_lookup, factor_data_loaded=factor_data_loaded)}{REVIEW_CONTROLS}</div></details>
 <details class="accordion"><summary>All Findings</summary><div class="accordion-content"><div class="block-expansion-controls" data-table="all-findings-table"><button type="button" class="clear-filters expand-block" data-open="true">Expand page</button> <button type="button" class="clear-filters expand-block" data-open="false">Collapse page</button><span> Applies only to the current page.</span></div><p>Search and filter the complete findings set. Navigate pages to review all matching records. Click a column heading to sort the complete result set.</p>{_findings_table(all_findings, "all-findings-table", include_filters=True, factor_lookup=factor_lookup, factor_data_loaded=factor_data_loaded, paginated=True)}</div></details>

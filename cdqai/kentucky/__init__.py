@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 from cdqai.kentucky.quality import QualityCharacteristic
 from cdqai.kentucky.records import RecordType
 from cdqai.kentucky.systems import TrafficRecordSystem

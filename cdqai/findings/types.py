@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.0
+# CDQAI file version: 2.6.1
 from enum import StrEnum
 class FindingType(StrEnum):
     VALIDATION = "Validation"

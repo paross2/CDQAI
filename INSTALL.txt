@@ -1,5 +1,5 @@
-CDQAI file version: 2.6.0
-CDQAI VERSION 2.6.0 INSTALLATION
+CDQAI file version: 2.6.1
+CDQAI VERSION 2.6.1 INSTALLATION
 
 1. Install Python 3.14 for this checkout. The package's supported minimum is declared in pyproject.toml.
 2. Open PowerShell in this folder.

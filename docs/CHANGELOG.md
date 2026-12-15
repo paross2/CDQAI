@@ -1,5 +1,13 @@
-<!-- CDQAI file version: 2.6.0 -->
+<!-- CDQAI file version: 2.6.1 -->
 # CDQAI Changelog
+
+## 2.6.1 - Narrative/Structured Data Transparency
+
+- Renames the dashboard filter and deterministic reference to Narrative/Structured Data; adds a pale-pink potential-conflicts panel with a clear review-only disclaimer.
+- Expands the reference with factor headings, per-factor phrase lists, structured column aliases, accepted value states, filter behavior, and known matching limitations.
+- Separates the phone/distraction phrase and coded-factor check from direct structured-field comparisons.
+
+See [2.6.1 release notes](RELEASE_NOTES_2.6.1.md) and the [root changelog](../CHANGELOG.md).
 
 ## 2.6.0 - Narrative/Tabular Review and Run Experience
 
