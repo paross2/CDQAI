@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # Local development
 
 Open the intended working checkout itself in VS Code. The code, configuration,
@@ -7,18 +7,19 @@ does not automatically use the first checkout's private configuration or caches.
 
 ## Python and VS Code
 
-Use Python 3.11 and a project-local `.venv`. Reuse an existing working environment;
+Use Python 3.14 and a project-local `.venv`. The package metadata retains the
+minimum supported version. Reuse an existing working environment;
 do not recreate it simply because its original creation path has changed.
 For a fresh checkout, run these commands from its root:
 
 ```powershell
-py -3.11 -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-If the Python launcher cannot find 3.11, use the full path to an installed
-Python 3.11 executable for the first command. Activation is optional when using
+If the Python launcher cannot find 3.14, use the full path to an installed
+Python 3.14 executable for the first command. Activation is optional when using
 the explicit executable paths above. `requirements-dev.txt` includes the runtime
 requirements and pytest. Dependencies currently have minimum versions, not a lockfile.
 
@@ -52,9 +53,9 @@ not verify SQL connectivity or model availability. The smoke command ignores
 private configuration and existing caches. It uses 128 fabricated records,
 structured Isolation Forest scoring, deterministic rules, findings, and dashboard
 generation. Open `outputs/smoke/dashboard.html` and keep its
-`dashboard_findings_index.js` and `dashboard_finding_details_*.js` companions
-beside it. Smoke runs reuse only the `outputs/smoke/`
-location. Percentiles and priorities in this tiny dataset do not validate model quality.
+`dashboard_data/` folder beside it. Report exports are under
+`outputs/smoke/evidence/`. Smoke runs reuse only the `outputs/smoke/` location.
+Percentiles and priorities in this tiny dataset do not validate model quality.
 
 The smoke command disables semantic embeddings and DVMT enrichment. The test suite
 separately checks the supplied 2025 DVMT workbook. Full narrative execution, SQL

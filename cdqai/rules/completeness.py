@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import pandas as pd
@@ -51,6 +51,7 @@ class RequiredFieldCompletenessRule(BaseRule):
                         source=self.rule_id,
                         supporting_fields=[field],
                         supporting_values={field: None},
+                        source_family="Rule",
                     )
                 )
 

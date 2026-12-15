@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import logging
@@ -10,8 +10,17 @@ from cdqai.evidence.engine import EvidenceCollection
 from cdqai.evidence.objects import Evidence
 from cdqai.rules.base import BaseRule
 from cdqai.rules.completeness import RequiredFieldCompletenessRule
+from cdqai.rules.distraction import NarrativeDistractionFactorRule
 from cdqai.rules.injury import NarrativeInjuryConflictRule
 from cdqai.rules.narrative_quality import MissingNarrativeRule, SparseNarrativeRule
+from cdqai.rules.validity import (
+    CrashSeverityCodeValidityRule,
+    CrashTemporalConsistencyRule,
+    ConfiguredCodeDomainValidityRule,
+    DuplicateCrashRecordRule,
+    FactorCodeValidityRule,
+    FactorNoneDetectedConflictRule,
+)
 
 
 DEFAULT_RULES: tuple[type[BaseRule], ...] = (
@@ -19,6 +28,15 @@ DEFAULT_RULES: tuple[type[BaseRule], ...] = (
     SparseNarrativeRule,
     RequiredFieldCompletenessRule,
     NarrativeInjuryConflictRule,
+    CrashSeverityCodeValidityRule,
+    CrashTemporalConsistencyRule,
+    ConfiguredCodeDomainValidityRule,
+)
+DATASET_RULES = (
+    FactorCodeValidityRule,
+    FactorNoneDetectedConflictRule,
+    NarrativeDistractionFactorRule,
+    DuplicateCrashRecordRule,
 )
 
 
@@ -32,7 +50,8 @@ class RuleEngine:
         from cdqai.data.person_severity import severity_evidence
         all_evidence: list[Evidence] = severity_evidence(getattr(dataset, "person_severity_review", None))
 
-        self.logger.info("Running Kentucky Rule Engine with %s rules.", len(self.rule_classes))
+        total_rules = len(self.rule_classes) + len(DATASET_RULES)
+        self.logger.info("Running Kentucky Rule Engine with %s rules.", total_rules)
 
         for rule_class in self.rule_classes:
             rule = rule_class()
@@ -41,8 +60,28 @@ class RuleEngine:
                 self.logger.info("Skipping disabled rule: %s", rule.rule_id)
                 continue
 
+            missing_columns = [column for column in rule.required_columns(self.config)
+                               if column not in dataset.merged.columns]
+            if missing_columns:
+                self.logger.warning(
+                    "Skipping rule %s because configured column(s) are absent: %s",
+                    rule.rule_id,
+                    ", ".join(missing_columns),
+                )
+                continue
+
             self.logger.info("Evaluating rule: %s — %s", rule.rule_id, rule.name)
             result = rule.evaluate(dataset.merged, self.config)
+            self.logger.info("Rule %s generated %s evidence item(s).", result.rule_id, f"{result.count:,}")
+            all_evidence.extend(result.evidence)
+
+        for rule_class in DATASET_RULES:
+            rule = rule_class()
+            if not rule.is_enabled(self.config):
+                self.logger.info("Skipping disabled rule: %s", rule.rule_id)
+                continue
+            self.logger.info("Evaluating dataset rule: %s — %s", rule.rule_id, rule.name)
+            result = rule.evaluate(dataset, self.config)
             self.logger.info("Rule %s generated %s evidence item(s).", result.rule_id, f"{result.count:,}")
             all_evidence.extend(result.evidence)
 

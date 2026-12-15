@@ -1,8 +1,9 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 from dataclasses import dataclass
 from cdqai.evidence.engine import EvidenceCollection
 from cdqai.findings.finding import Finding
+from cdqai.findings.review_facts import build_review_facts
 from cdqai.findings.priority import priority_level, score_evidence
 from cdqai.findings.decision_support import ranking_evidence
 from cdqai.findings.severity_context import severity_by_mfn, priority_settings
@@ -21,7 +22,7 @@ class FindingEngine:
         for mfn, bundle in evidence.by_mfn().items():
             items = bundle.evidence
             categories = {x.category for x in items}
-            sources = {x.source for x in ranking_evidence(items)}
+            sources = {x.independence_source for x in ranking_evidence(items)}
             actionable = not categories.issubset(COMPLETENESS_ONLY)
             if "Multi-Model Anomaly" in categories or len(sources) >= 2:
                 kind = "Multi-Signal"
@@ -43,5 +44,6 @@ class FindingEngine:
             findings.append(Finding(mfn, kind, primary, score, priority_level(score), tuple(items),
                 f"CDQAI identified {len(items)} evidence signal(s). {messages}", actionable,
                 crash_severity=group, narrative_priority_weight=weight,
-                completeness_bonus=bonus, priority_rationale=rationale))
+                completeness_bonus=bonus, priority_rationale=rationale,
+                review_facts=build_review_facts(tuple(items))))
         return sorted(findings, key=lambda x: (-x.priority_score, x.mfn))

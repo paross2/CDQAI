@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # Narrative highlights in CDQAI
 
 Expand a dashboard finding to see the complete narrative with yellow segments.
@@ -7,17 +7,19 @@ The summary cards count highlighted findings, available text without highlights,
 and missing text. In All Findings, select Narrative review > Has yellow highlights
 to find the highlighted records directly. Missing-text notices are not segment
 highlights, and structured-only flags need not have narrative evidence.
-Keep dashboard.html, dashboard_findings_index.js, and every
-dashboard_finding_details_*.js file from the same run together in the outputs
-folder. All Findings renders 100 rows per page by default; details and complete
+Keep dashboard.html and the dashboard_data folder from the same run together.
+All Findings renders 100 rows per page by default; details and complete
 narratives load only when a record is expanded.
 
 Rule highlights use exact match positions from the full narrative, including
 triggers after character 500. They show what matched the rule, not a confirmed
 contradiction: negation and reporting context still need analyst review.
+Explicit phone-use and distraction phrase checks also retain their exact spans
+when factor review is enabled. A phrase match does not establish driver identity
+or crash causation.
 
 Model highlights use sentence-removal sensitivity against the same fitted
-Isolation Forest. For the top 20 qualifying narrative rows by narrative percentile,
+Isolation Forest. For the top 100 qualifying narrative rows by narrative percentile,
 up to 12 sentences spread across the text are removed individually and rescored.
 At most two sentences with a positive score drop are highlighted; at least one
 sentence remains unhighlighted. This measures sensitivity to removing text, not
@@ -31,11 +33,11 @@ Unicode offsets are handled as code points in the browser. HTML is escaped.
 
 Narratives outside the bounded sample, single-sentence narratives, and cases with
 no positive score drop have no model highlights. Structured-only findings are
-not labelled statistically unusual narratives. Llama does not choose highlights.
-Original scores, priorities, and evidence decisions are unchanged by this review.
+not labelled statistically unusual narratives. Highlight selection does not
+change original scores, priorities, or evidence decisions.
 
 Configure models.narrative.sentence_review.enabled (default true) and max_records
-(default 20, maximum 100). Additional local embedding work increases runtime.
+(default 100, maximum 100). Additional local embedding work increases runtime.
 All tokens are now covered by overlapping chunks within the model token limit.
 Sentence-removal variants use the same full-text chunking and feature aggregation
 as original scoring. Cached embeddings from the older truncated method are rebuilt.
@@ -61,9 +63,9 @@ and completeness findings do not imply a word-level narrative trigger. Use the
 Narrative status filter to find records with yellow highlights.
 
 Missing companion files and recorded spans that do not match the displayed
-narrative are explained separately. Keep dashboard.html, its findings index,
-and all detail chunks from the same successful run together. Regenerate reports
-locally after updating.
+narrative are explained separately. Keep dashboard.html and its dashboard_data
+folder from the same successful run together. Regenerate reports locally after
+updating.
 
 ## Full-text scoring in 2.3.6
 

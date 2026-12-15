@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # Person severity reconciliation
 
 The configured crash-severity field remains the source used for priority
@@ -16,6 +16,10 @@ only a known severity higher than the crash severity establishes a discrepancy.
 Duplicate or missing relationship keys prevent comparison. Missing matched persons
 are not assumed uninjured. A fully mapped set of returned rows does not establish
 that the source has complete person coverage; discrepancies remain review prompts.
+Matched records with missing or duplicate unit/person keys now also produce
+separate key-integrity evidence. Blank and unmapped injury-severity codes are
+reported separately; code `09` remains unresolved rather than being treated as an
+invalid value.
 
 ## Enable locally
 
@@ -27,12 +31,13 @@ person_severity:
   table: "YOUR_PERSON_DATA_SOURCE"
 ```
 
-Configure the person source, crash source, and corresponding identifier/year and
-severity fields for your environment. No private configuration is included in
-this repository. The feature is disabled by default.
+Ensure the configured person source exposes `Master File`, `Unit Number`,
+`Person Number`, `Injury Severity`, and `YR`; the current projection uses these
+exact column names. No private configuration is included in this repository.
+The feature is disabled by default.
 
-The loader selects only configured fields required for comparison and retains
-relationship keys only for validation. It uses exact trimmed identifier text,
+The loader selects only the required fields and retains relationship keys only
+for validation. It uses exact trimmed identifier text,
 normalizing numeric `.0` suffixes; it does not guess equivalence of leading zeros.
 Unmatched person rows are outside this comparison and are not orphan findings.
 
@@ -41,7 +46,8 @@ source changes so current person rows are compared with current crash data.
 Person data is freshly loaded on every enabled run, including runs using a crash cache.
 
 The protected local `outputs/person_severity_review.csv` lists comparison status,
-highest known person severity, and unresolved counts.
+highest known person severity, unresolved counts, and summary counts for missing
+or invalid keys and injury-severity values.
 Discrepancies also enter normal evidence, findings, and dashboard outputs.
 These outputs must not be uploaded or shared with AI tools. Disabling the feature
 does not remove older output files; a previous CSV must not be read as a current run.

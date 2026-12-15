@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 """Crash severity comes only from an explicitly configured, reviewed code mapping."""
 from __future__ import annotations
 
@@ -20,13 +20,10 @@ def code_key(value) -> str:
     return text
 
 
-def severity_by_mfn(frame, config) -> dict[str, str]:
-    if frame is None or config is None:
+def severity_code_mapping(config) -> dict[str, str]:
+    if config is None:
         return {}
     cfg = config.raw.get("review_priority", {})
-    field = cfg.get("severity_field", "")
-    if not field or field not in frame.columns:
-        return {}
     mapping = {}
     for group, codes in cfg.get("severity_codes", {}).items():
         if group not in GROUPS:
@@ -36,6 +33,17 @@ def severity_by_mfn(frame, config) -> dict[str, str]:
             if not key or key in mapping:
                 raise ValueError("Crash severity mappings must have unique, nonblank codes.")
             mapping[key] = group
+    return mapping
+
+
+def severity_by_mfn(frame, config) -> dict[str, str]:
+    if frame is None or config is None:
+        return {}
+    cfg = config.raw.get("review_priority", {})
+    field = cfg.get("severity_field", "")
+    if not field or field not in frame.columns:
+        return {}
+    mapping = severity_code_mapping(config)
     mfn = config.raw["fields"]["normalized_mfn_field"]
     groups = frame[field].map(lambda v: mapping.get(code_key(v), "unknown"))
     out = {}

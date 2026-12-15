@@ -1,7 +1,7 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # CDQAI — Crash Data Quality Artificial Intelligence
 
-**Version 2.5.1 — AI Powered Crash Data Anomaly Detector**
+**Version 2.5.2 — AI Powered Crash Data Anomaly Detector**
 
 CDQAI is a Kentucky-focused, AI-assisted crash-data review platform developed for the Kentucky Transportation Center. It combines transparent deterministic rules with structured and narrative anomaly models to identify records that warrant analyst review.
 
@@ -9,16 +9,25 @@ CDQAI is a Kentucky-focused, AI-assisted crash-data review platform developed fo
 
 ## How CDQAI Works
 
-Version 2.5.1 adds optional tabular contributing-factor review and paginates
-**All Findings** for a more responsive dashboard. Factor filters use codes
-present in configured local tables only; a separate placeholder marks future
-narrative-derived factor review. It retains
+The current implementation includes optional tabular contributing-factor and
+person-severity review, plus deterministic data-quality checks for configured
+crash severity codes, person-record keys and injury-severity codes, and factor
+code domains and consistency. **All Findings** is paginated for a more responsive
+dashboard. Factor filters use codes present in configured local tables only; a
+separate placeholder marks general narrative-derived factor extraction. A narrow
+phone/distraction phrase check can still create an exact-span review finding when
+matching factor data is loaded. CDQAI retains
 [yellow narrative highlights](docs/NARRATIVE_HIGHLIGHTS.md), with exact rule matches
 and bounded model sentence sensitivity while retaining the full text.
 
 Optional [person severity reconciliation](docs/PERSON_SEVERITY.md) compares
 configured person-injury values with crash-level severity while preserving
 unresolved values for analyst review. It does not alter the model's crash rows.
+When the required person records, keys, severities, and crash totals are complete,
+it also compares crash-level injured and killed counts with person-level counts.
+Other new checks validate crash dates and year consistency, detect repeated crash
+identifiers, and validate extra code domains only when explicit allowed values are
+configured. Weekday checks likewise require a verified source-code mapping.
 
 An optional, disabled-by-default local e-scooter classifier can flag narratives
 for review when matching configured vehicle records do not contain the configured
@@ -40,9 +49,12 @@ Deterministic rules are explicit, human-readable checks. They do not depend on s
 - **Missing narrative:** the narrative is null, blank, or whitespace only.
 - **Sparse narrative:** a nonblank narrative is shorter than the configured minimum. The default is 40 characters.
 - **Missing required field:** a field listed under `rules.required_fields` is null or blank.
-- **Narrative injury conflict:** injury-, EMS-, hospital-, fatality-, or death-related language is compared with available coded injury fields. Evidence is created when the narrative contains an injury signal and a configured coded field contains a configured no-injury value.
+- **Narrative injury conflict:** positive injury-, EMS-, hospital-, fatality-, or death-related language is compared with available coded injury fields and configured no-injury values. Common local negations are excluded; the phrase check does not resolve who a statement refers to.
+- **Unmapped crash severity:** when enabled and the configured field is present, nonblank values are checked against `review_priority.severity_codes`.
+- **Optional person-record checks:** when person-severity review is enabled, missing or duplicate unit/person keys, blank injury-severity codes, and codes outside those currently recognized are reported. Code `09` remains unresolved, not invalid.
+- **Optional contributing-factor checks:** loaded factor codes are checked against CDQAI's current catalogs. Code `99` (“None Detected”) alongside another code in the same factor/year group is reported as a possible inconsistency.
 
-A rule identifies an observable condition or possible inconsistency. It does not determine which value is correct.
+A rule identifies an observable condition or possible inconsistency. It does not determine which value is correct. Unmapped means “not present in the configured/current mapping,” not necessarily erroneous; confirm source codebooks and local mappings.
 
 ### 3. Score structured crash variables
 
@@ -86,8 +98,8 @@ A Multi-Model Anomaly requires qualifying structured and narrative signals for t
 ### 6. Synthesize findings by MFN
 
 CDQAI groups all rule and model evidence by the configured normalized crash key.
-The Finding Engine is deterministic. Optional local Llama drafts are added
-separately in step 7 and cannot change findings or scores.
+The Finding Engine is deterministic and includes recorded review facts directly
+from the evidence.
 
 A finding containing only missing- or sparse-narrative evidence is treated as completeness information and excluded from the actionable queue unless another signal exists.
 
@@ -109,7 +121,7 @@ Priority score =
     + bounded narrative-completeness adjustment
 ```
 
-The source-diversity adjustment adds 0.75 for each additional substantive source, up to three additions. A 2-point bonus is added when at least two such sources agree. Completeness and derived summaries do not inflate these bonuses. Narrative severity/confidence contributions use crash-severity multipliers; completeness-only findings receive only their bounded adjustment and remain non-actionable. See [the priority policy](docs/ANALYST_GUIDANCE.md#priority-policy) for the provisional weights.
+The source-diversity adjustment adds 0.75 for each additional substantive source family, up to three additions. A 2-point bonus is added when at least two such families contribute substantive evidence. Deterministic rule IDs remain individually auditable, but all deterministic checks share one source family; multiple rules alone do not count as independent corroboration. Completeness and derived summaries do not inflate these bonuses. Narrative severity/confidence contributions use crash-severity multipliers; completeness-only findings receive only their bounded adjustment and remain non-actionable. See [the priority policy](docs/ANALYST_GUIDANCE.md#priority-policy) for the provisional weights.
 
 | Priority | Score |
 |---|---:|
@@ -124,7 +136,7 @@ Explanations are assembled from existing evidence messages. Duplicate messages a
 
 CDQAI exports record-level evidence, synthesized findings, actionable and top-priority queues, annual findings summaries, model scores, run-level statistics, and an HTML dashboard. Annual summaries use the crash year associated with each MFN when a supported year field is available.
 
-## Run Version 2.5.1 on Windows
+## Run Version 2.5.2 on Windows
 
 Close any open output CSV files, then double-click:
 
@@ -164,7 +176,7 @@ Or run:
 
 Model percentiles measure relative unusualness within the analyzed dataset; they are not probabilities of error. Crash data alone cannot fully measure accessibility, timeliness, or cross-system integration. Those characteristics require operational or external-system information beyond the crash record itself.
 
-See `docs/USER_GUIDE.md`, `docs/TECHNICAL_ARCHITECTURE.md`, and `docs/RELEASE_NOTES_2.5.1.md` for additional detail.
+See `docs/USER_GUIDE.md`, `docs/TECHNICAL_ARCHITECTURE.md`, and `docs/RELEASE_NOTES_2.5.2.md` for additional detail.
 
 
 ## Authorship, Funding, and Licensing
@@ -186,26 +198,24 @@ Add the newest official KYTC workbook to `context/kentucky_dvmt/raw/` each year.
 All Findings is paginated (100 rows by default; 50 and 250 are also available).
 Filtering and sorting still cover the complete findings set, while only the
 current page is rendered. Finding details and narratives load from companion
-chunks when a record is expanded. Keep `dashboard.html`,
-`dashboard_findings_index.js`, and all `dashboard_finding_details_*.js` files
-from the same run together. `finding_evidence.parquet` remains the durable
-analyst-ready copy of full narratives and structured evidence spans; a CSV
-fallback is produced when Parquet support is unavailable.
+chunks when a record is expanded. Keep `dashboard.html` with the `dashboard_data`
+folder from the same run. Report exports, including CSVs and
+`finding_evidence.parquet`, are organized under `evidence`; a CSV fallback is
+produced when Parquet support is unavailable.
 
 ## Local development
 
 ### Analyst breadcrumbs and crash-severity priority
 
-Expanded findings now include recorded triggers, observed field comparisons,
-and an explanation of their priority. Optional local Ollama/Llama drafts can
-provide additional evidence-referenced review suggestions in step 7; step 6
-remains deterministic. Drafts are disabled until explicitly configured.
+Expanded findings include deterministic recorded triggers, observed field
+comparisons, and an explanation of their priority. These review facts are built
+from the evidence.
 
 Blank narratives are excluded from semantic anomaly scoring. Missing/sparse
 narrative evidence contributes only a bounded severity-dependent priority bonus,
 and narrative-model priority is reduced for mapped B/C/O crashes. Configure the
 actual K/A/B/C/O severity column; missing/unmapped severity is not assumed minor.
-See [analyst guidance setup and policy](docs/ANALYST_GUIDANCE.md) for settings,
-limitations, local-only Ollama requirements, and provisional weights.
+See the [analyst review context and priority policy](docs/ANALYST_GUIDANCE.md)
+for limitations and provisional weights.
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Python 3.11, VS Code, private configuration, tests, and the isolated synthetic run: `python -m cdqai.main --smoke-test`. The historical [development review](docs/DEVELOPMENT_REVIEW.md) describes the September 23 baseline; several issues have since been fixed.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Python environment setup, VS Code, private configuration, tests, and the isolated synthetic run: `python -m cdqai.main --smoke-test`. The historical [development review](docs/DEVELOPMENT_REVIEW.md) describes the September 23 baseline; several issues have since been fixed.

@@ -1,6 +1,15 @@
-# CDQAI file version: 2.5.1
-# Historical documents and external data are excluded from automatic version synchronization.
+# CDQAI file version: 2.5.2
+# Historical documents, external data, and retired files are excluded from automatic version synchronization.
 # All published text must still be privacy-reviewed; only the workbook data remains unchanged.
+# Retired optional local Llama/Ollama drafting and setup files (removed in 2.5.2):
+Check_Local_Llama.bat
+Configure_CDQAI.bat
+cdqai/llm/__init__.py
+cdqai/llm/analyst_guidance.py
+tests/test_analyst_guidance.py
+tests/test_configure_local.py
+tools/check_synthetic_ollama.py
+tools/configure_local.py
 context/kentucky_dvmt/raw/Mileage and Daily Vehicle Miles Traveled - DVMT1997.xlsx
 context/kentucky_dvmt/raw/Mileage and Daily Vehicle Miles Traveled - DVMT1998.xlsx
 context/kentucky_dvmt/raw/Mileage and Daily Vehicle Miles Traveled - DVMT1999.xlsx

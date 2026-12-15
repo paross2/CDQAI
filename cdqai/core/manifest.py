@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import json
@@ -35,7 +35,7 @@ def write_run_manifest(
     model_metadata: dict[str, Any] | None = None,
 ) -> Path:
     manifest_file = config.raw.get("outputs", {}).get("manifest_file", "run_manifest.json")
-    manifest_path = config.outputs_dir / manifest_file
+    manifest_path = config.evidence_path(manifest_file)
 
     metadata_dict = None
     if dataset_metadata is not None:

@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 .gitignore
 AGENTS.md
 AUTHORS.md
@@ -49,7 +49,7 @@ cdqai/kentucky/mapping.py
 cdqai/kentucky/quality.py
 cdqai/kentucky/records.py
 cdqai/kentucky/systems.py
-cdqai/llm/__init__.py
+
 cdqai/main.py
 cdqai/models/__init__.py
 cdqai/reports/__init__.py
@@ -62,9 +62,11 @@ cdqai/reports/model_report.py
 cdqai/rules/__init__.py
 cdqai/rules/base.py
 cdqai/rules/completeness.py
+cdqai/rules/distraction.py
 cdqai/rules/engine.py
 cdqai/rules/injury.py
 cdqai/rules/narrative_quality.py
+cdqai/rules/validity.py
 cdqai/smoke.py
 CHANGELOG.md
 CITATION.cff
@@ -102,6 +104,7 @@ tests/test_factor_review.py
 tests/test_dashboard_mfn_normalization.py
 tests/test_dashboard_narrative_evidence.py
 tests/test_decision_support.py
+tests/test_deterministic_rule_extensions.py
 tests/test_evidence.py
 tests/test_kentucky_mapping.py
 tests/test_model_evidence.py
@@ -121,20 +124,14 @@ docs/RELEASE_NOTES_2.3.0.md
 cdqai/detectors/narrative_spans.py
 tests/test_narrative_spans.py
 docs/NARRATIVE_HIGHLIGHTS.md
-Check_Local_Llama.bat
-tools/check_synthetic_ollama.py
-Configure_CDQAI.bat
-tools/configure_local.py
-tests/test_configure_local.py
 cdqai/data/person_severity.py
 tests/test_person_severity.py
 docs/PERSON_SEVERITY.md
 cdqai/findings/severity_context.py
 cdqai/findings/review_facts.py
-cdqai/llm/analyst_guidance.py
 tests/test_review_priority.py
 tests/test_narrative_availability.py
-tests/test_analyst_guidance.py
+tests/test_review_facts.py
 docs/ANALYST_GUIDANCE.md
 
 tests/test_dashboard_highlight_pipeline.py
@@ -153,6 +150,7 @@ docs/RELEASE_NOTES_2.3.6.md
 docs/RELEASE_NOTES_2.4.0.md
 docs/RELEASE_NOTES_2.5.0.md
 docs/RELEASE_NOTES_2.5.1.md
+docs/RELEASE_NOTES_2.5.2.md
 docs/RELEASE_NOTES_2.3.7.md
 .github/workflows/release.yaml
 tools/publish_github_release.py

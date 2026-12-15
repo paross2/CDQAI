@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import logging
@@ -13,8 +13,8 @@ def write_evidence_outputs(
     logger: logging.Logger,
 ) -> None:
     outputs = config.raw.get("outputs", {})
-    evidence_file = config.outputs_dir / outputs.get("evidence_file", "evidence.csv")
-    summary_file = config.outputs_dir / outputs.get("evidence_summary_file", "evidence_summary.csv")
+    evidence_file = config.evidence_path(outputs.get("evidence_file", "evidence.csv"))
+    summary_file = config.evidence_path(outputs.get("evidence_summary_file", "evidence_summary.csv"))
 
     logger.info("Writing evidence output: %s", evidence_file)
     evidence.to_dataframe().to_csv(evidence_file, index=False)

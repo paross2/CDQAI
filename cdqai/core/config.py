@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 from copy import deepcopy
@@ -13,7 +13,12 @@ from cdqai.core.paths import find_project_root
 
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "person_severity": {"enabled": False, "table": "YOUR_DATABASE.YOUR_SCHEMA.YOUR_PERSON_DATA_SOURCE"},
+    "person_severity": {
+        "enabled": False,
+        "table": "YOUR_DATABASE.YOUR_SCHEMA.YOUR_PERSON_DATA_SOURCE",
+        "crash_injured_count_field": "NumberInjured",
+        "crash_killed_count_field": "NumberKilled",
+    },
     "review_priority": {
         "severity_field": "KABCO",
         "severity_codes": {"fatal": ["K"], "serious_injury": ["A"],
@@ -22,14 +27,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
                                       "other_injury": 0.75, "property_damage": 0.5, "unknown": 1.0},
         "narrative_completeness_bonus": {"fatal": 1.5, "serious_injury": 1.0,
                                          "other_injury": 0.25, "property_damage": 0.0, "unknown": 0.0},
-    },
-    "analyst_guidance": {
-        "enabled": False,
-        "model": "",
-        "port": 11434,
-        "local_only_confirmed": False,
-        "max_findings": 20,
-        "timeout_seconds": 60,
     },
     "scooter_classifier": {
         "enabled": False,
@@ -131,7 +128,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "enabled": True,
             "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
             "chunk_overlap_tokens": 32,
-            "sentence_review": {"enabled": True, "max_records": 20, "max_sentences": 12},
+            "sentence_review": {"enabled": True, "max_records": 100, "max_sentences": 12},
             "batch_size": 256,
             "contamination": 0.02,
             "random_state": 42,
@@ -185,6 +182,28 @@ DEFAULT_CONFIG: dict[str, Any] = {
                 "n",
                 "no",
             ],
+        },
+        "crash_severity_code_validity": {"enabled": True},
+        "factor_code_validity": {"enabled": True},
+        "factor_none_detected_conflict": {"enabled": True},
+        "narrative_distraction_factor": {
+            "enabled": True,
+            "matching_human_factor_codes": ["02", "04"],
+            "year_field": "YR",
+        },
+        "temporal_consistency": {
+            "enabled": True,
+            "date_field": "CollisionDate",
+            "year_field": "YR",
+            "date_format": "%Y%m%d",
+            "day_of_week_field": "CollisionDayWeekCode",
+            "day_of_week_codes": {},
+        },
+        "additional_code_domains": {"enabled": True, "fields": {}},
+        "duplicate_crash_records": {
+            "enabled": True,
+            "year_field": "YR",
+            "signature_fields": ["CollisionDate", "NumberInjured", "NumberKilled", "KABCO"],
         },
     },
 }
@@ -244,6 +263,14 @@ class CDQAIConfig:
     @property
     def outputs_dir(self) -> Path:
         return self.project_root / self.raw["paths"]["outputs_dir"]
+
+    def evidence_path(self, filename: str) -> Path:
+        return self._categorized_output_path("evidence", filename)
+
+    def _categorized_output_path(self, category: str, filename: str) -> Path:
+        path = self.outputs_dir / category / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
 
     @property
     def log_level(self) -> str:

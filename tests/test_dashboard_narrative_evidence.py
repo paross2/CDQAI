@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from cdqai.reports.dashboard_report import _highlight_narrative
 
 

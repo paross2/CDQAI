@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -23,6 +23,7 @@ class Evidence:
     source: str
     supporting_fields: list[str] = field(default_factory=list)
     supporting_values: dict[str, Any] = field(default_factory=dict)
+    source_family: str | None = None
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.confidence <= 1.0:
@@ -31,6 +32,10 @@ class Evidence:
     @property
     def severity_label(self) -> str:
         return self.severity.label
+
+    @property
+    def independence_source(self) -> str:
+        return self.source_family or self.source
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -44,6 +49,7 @@ class Evidence:
             "Confidence": self.confidence,
             "Message": self.message,
             "Source": self.source,
+            "SourceFamily": self.source_family or self.source,
             "SupportingFields": "; ".join(self.supporting_fields),
             "SupportingValues": self.supporting_values,
         }

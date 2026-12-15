@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from copy import deepcopy
 from types import SimpleNamespace
 
@@ -10,15 +10,16 @@ from cdqai.evidence.engine import EvidenceCollection
 from cdqai.evidence.objects import Evidence
 from cdqai.evidence.severity import Severity
 from cdqai.findings.engine import FindingEngine
+from cdqai.findings.priority import score_evidence
 from cdqai.kentucky.quality import QualityCharacteristic
 from cdqai.kentucky.records import RecordType
 from cdqai.kentucky.systems import TrafficRecordSystem
 
 
-def signal(category, source, severity=Severity.HIGH, confidence=0.95):
+def signal(category, source, severity=Severity.HIGH, confidence=0.95, source_family=None):
     return Evidence("FAKE", RecordType.CRASH, TrafficRecordSystem.CRASH,
                     QualityCharacteristic.ACCURACY, category, severity, confidence,
-                    "Fabricated evidence.", source)
+                    "Fabricated evidence.", source, source_family=source_family)
 
 
 def finding(tmp_path, code, items):
@@ -66,6 +67,24 @@ def test_derived_signals_do_not_raise_priority_or_strength(tmp_path):
     before, after = finding(tmp_path, "K", base), finding(tmp_path, "K", base + derived)
     assert before.priority_score == after.priority_score
     assert before.to_dict()["ConfidenceScore"] == after.to_dict()["ConfidenceScore"]
+
+
+def test_multiple_rules_do_not_count_as_independent_sources():
+    first = signal("Rule A", "KY_RULE_A", source_family="Rule")
+    second = signal("Rule B", "KY_RULE_B", source_family="Rule")
+
+    assert score_evidence([first, second]) == score_evidence([first])
+
+
+def test_multiple_rules_do_not_create_a_multisignal_finding(tmp_path):
+    items = [
+        signal("Rule A", "KY_RULE_A", source_family="Rule"),
+        signal("Rule B", "KY_RULE_B", source_family="Rule"),
+    ]
+
+    result = finding(tmp_path, "O", items)
+
+    assert result.finding_type != "Multi-Signal"
 
 
 @pytest.mark.parametrize("code", ["K", "A", "B", "C", "O", None])

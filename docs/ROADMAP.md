@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # CDQAI Roadmap
 
 ## Current baseline
@@ -19,11 +19,19 @@ years, and factor codes from local sources. Factor-specific narrative prediction
 implemented; the dashboard states this limitation explicitly. The separate
 scooter MFN-only PDF control has been removed.
 
+The current deterministic rules also check configured crash-severity mappings,
+person-key and person-injury-code quality, eligible crash/person injury counts,
+date/year consistency, repeated crash identifiers, and factor-code domains and
+`99` consistency. A conservative phone/distraction phrase check can expose an
+uncoded human-factor review lead when factor data is loaded. Additional code
+domains and weekday validation require explicit source-code mappings. Full
+person, vehicle, driver, and crash-to-unit relationship validation remains
+future work.
+
 ## Next work, after local analyst review
 
-Future research will evaluate whether narratives reveal uncoded factors,
-including human factors such as possible distracted driving, beyond structured
-fields. That capability is not implemented or enabled; each category-specific
+Future research may evaluate broader narrative-derived factors beyond the
+current narrow phone/distraction phrase check. Any broader category-specific
 model will require supervised training, negation/context handling, supporting
 excerpts, and analyst validation. Do not present synthetic examples or
 candidate vocabulary as production training data.
@@ -35,10 +43,11 @@ candidate vocabulary as production training data.
 5. Measure embedding runtime and memory at the intended dataset scale.
 6. Use analyst dispositions to evaluate thresholds and scoring weights.
 
-Separate vehicle/person relationships and validation remain part of the intended
-scope. Optional local LLM assistance is implemented; broader narrative fact extraction requires
-separate design and validation. No new feature version is assigned until its
-scope is agreed. Historical release notes preserve earlier milestone descriptions.
+Full vehicle/person relationship validation remains part of the intended scope.
+Optional local LLM assistance was removed; broader narrative fact extraction
+requires separate design and validation. No new feature version is assigned
+until its scope is agreed. Historical release notes preserve earlier milestone
+descriptions.
 
 See DEVELOPMENT_REVIEW.md for the evidence behind these priorities. Real-data
 runs and output review are performed privately by authorized users.

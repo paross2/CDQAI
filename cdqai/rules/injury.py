@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import re
@@ -28,6 +28,39 @@ INJURY_SIGNAL_RE = re.compile(
     r")\b",
     flags=re.IGNORECASE,
 )
+NEGATED_SIGNAL_RE = re.compile(
+    r"(?:\bno\b|\bnot\b|\bnever\b|\bwithout\b|\bden(?:y|ies|ied)\b|"
+    r"\bnegative\s+for\b|\bruled\s+out\b|\babsence\s+of\b|"
+    r"\b\w+n't\b)(?:\W+\w+){0,3}\W*$",
+    flags=re.IGNORECASE,
+)
+NOT_ONLY_RE = re.compile(r"\bnot\s+only\b(?:\W+\w+){0,3}\W*$", re.IGNORECASE)
+POST_NEGATION_RE = re.compile(
+    r"^\W*(?:\w+\W+){0,2}(?:(?:was|were|is|are|has|have|had|did|does|do)\W+){0,2}"
+    r"(?:not\s+(?:needed|required|called|dispatched|involved|reported|present|"
+    r"sustained|transported|admitted|occurred|found|confirmed|observed)|"
+    r"never\s+(?:needed|required|called|dispatched|involved|reported|present)|"
+    r"ruled\s+out|denied|absent|negative)\b",
+    re.IGNORECASE,
+)
+CLAUSE_BOUNDARY_RE = re.compile(r"[.!?;,]|\b(?:but|however|although|except)\b", re.IGNORECASE)
+
+
+def injury_signal_matches(text: str) -> list[re.Match[str]]:
+    """Return injury signals not explicitly negated in their local clause."""
+    matches = []
+    for match in INJURY_SIGNAL_RE.finditer(text):
+        prefix = text[:match.start()]
+        boundaries = list(CLAUSE_BOUNDARY_RE.finditer(prefix))
+        clause_prefix = prefix[boundaries[-1].end():] if boundaries else prefix
+        suffix = text[match.end():]
+        suffix_boundaries = list(CLAUSE_BOUNDARY_RE.finditer(suffix))
+        clause_suffix = suffix[:suffix_boundaries[0].start()] if suffix_boundaries else suffix
+        if NOT_ONLY_RE.search(clause_prefix):
+            matches.append(match)
+        elif not NEGATED_SIGNAL_RE.search(clause_prefix) and not POST_NEGATION_RE.search(clause_suffix):
+            matches.append(match)
+    return matches
 
 
 class NarrativeInjuryConflictRule(BaseRule):
@@ -57,17 +90,16 @@ class NarrativeInjuryConflictRule(BaseRule):
         if not available_fields:
             return RuleResult(rule_id=self.rule_id, evidence=[])
 
-        narrative_text = df[narrative].fillna("").astype(str)
-        has_injury_signal = narrative_text.str.contains(INJURY_SIGNAL_RE, regex=True, na=False)
-
         evidence: list[Evidence] = []
 
         for field in available_fields:
             coded_values = df[field].fillna("").astype(str).str.strip().str.lower()
             coded_no_injury = coded_values.isin(no_injury_values)
-            conflict_rows = df[has_injury_signal & coded_no_injury]
-
-            for _, row in conflict_rows.iterrows():
+            for _, row in df[coded_no_injury].iterrows():
+                narrative_value = "" if pd.isna(row[narrative]) else str(row[narrative])
+                matches = injury_signal_matches(narrative_value)
+                if not matches:
+                    continue
                 evidence.append(
                     Evidence(
                         mfn=str(row[mfn]),
@@ -84,13 +116,14 @@ class NarrativeInjuryConflictRule(BaseRule):
                         source=self.rule_id,
                         supporting_fields=[narrative, field],
                         supporting_values={
-                            narrative: str(row[narrative])[:500],
+                            narrative: narrative_value[:500],
                             field: row[field],
                             "narrative_spans": [dict(start=m.start(), end=m.end(), text=m.group(),
                                 method="direct_rule_phrase", reason=f"Matched injury-language rule; compare with {field}.",
-                                narrative_sha256=hashlib.sha256(str(row[narrative]).encode('utf-8')).hexdigest())
-                                for m in INJURY_SIGNAL_RE.finditer(str(row[narrative]))],
+                                narrative_sha256=hashlib.sha256(narrative_value.encode('utf-8')).hexdigest())
+                                for m in matches],
                         },
+                        source_family="Rule",
                     )
                 )
 

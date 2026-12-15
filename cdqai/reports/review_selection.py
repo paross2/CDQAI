@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 """Session-only crash selection and a local print report; no browser storage."""
 
 REVIEW_CONTROLS = '''<section class="review-controls"><h2>Flagged crash report</h2>
@@ -31,7 +31,7 @@ clearFlagged.addEventListener('click', () => {flaggedCrashes.clear(); syncReview
 printFlagged.addEventListener('click', async () => {
   if (!flaggedCrashes.size) return;
   if (!window.CDQAIAllFindings) {
-    alert('The findings index is missing. Keep dashboard_findings_index.js and its detail files beside this dashboard.');
+    alert('The findings index is missing. Keep the dashboard_data folder from the same run beside this dashboard.');
     return;
   }
   const table = document.getElementById('all-findings-table');

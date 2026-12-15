@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 """Opt-in Windows Edge check; all files live in pytest's disposable workspace."""
 import os
 from pathlib import Path
@@ -58,10 +58,20 @@ try {
  assert(!allTable.querySelector('.finding-summary'),'respect filters');
  search.value='';search.dispatchEvent(new Event('input'));
  const factorFilter=document.querySelector('[data-factor-type="human"]');
+ for(const [mfn,codes,environmentalCodes] of [['HUMAN-02',['02'],[]],['HUMAN-04',['04'],[]],['HUMAN-BOTH',['02','04'],['11']]]) {
+   const record=template.slice();record[0]=mfn;record[8]=codes;record[9]=environmentalCodes;record[10]=[];record[12]='human-factor-probe';record[13]=records.length;records.push(record);
+ }
+ search.value='human-factor-probe';
+ search.dispatchEvent(new Event('input'));await new Promise(resolve=>setTimeout(resolve,200));
+ assert(!factorFilter.querySelector('.factor-match-all').checked,'OR is the default mode');
  for(const code of ['02','04'])factorFilter.querySelector(`.factor-option[value="${code}"]`).click();
  document.querySelector('[data-table="all-findings-table"] .expand-block[data-open="false"]').click();
  const currentSummary=()=>tables.find(t=>t.id==='all-findings-table').querySelector('.finding-summary');
- assert(currentSummary(),'multiple selected codes within category use OR');
+ const humanRows=()=>[...allTable.querySelectorAll('.finding-summary')];
+ assert(humanRows().some(row=>row.dataset.humanFactors==='["02"]')&&humanRows().some(row=>row.dataset.humanFactors==='["04"]'),'multiple selected codes within category use OR by default');
+ factorFilter.querySelector('.factor-match-all').click();
+ assert(humanRows().length===1&&humanRows()[0].dataset.humanFactors==='["02","04"]','AND mode requires every selected code');
+ factorFilter.querySelector('.factor-match-all').click();
  const environmental=document.querySelector('[data-factor-type="environmental"]');
  environmental.querySelector('.factor-option[value="11"]').click();
  assert(currentSummary(),'active factor categories use AND when all match');

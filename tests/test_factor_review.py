@@ -1,12 +1,14 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from copy import deepcopy
 import logging
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
 from cdqai.core.config import CDQAIConfig, DEFAULT_CONFIG
 from cdqai.data.factor_records import load_factor_records
+from cdqai.rules.validity import FactorCodeValidityRule, FactorNoneDetectedConflictRule
 
 
 def make_config():
@@ -79,3 +81,23 @@ def test_factor_loader_requires_tables_for_each_enabled_category():
 
     with pytest.raises(ValueError, match="categories.vehicle.tables"):
         load_factor_records(config, engine=object(), logger=logging.getLogger(__name__))
+
+
+def test_factor_validity_and_none_detected_conflict_rules():
+    records = pd.DataFrame([
+        {"FactorType": "human", "MFN": 123.0, "Year": 2025, "Code": "01"},
+        {"FactorType": "human", "MFN": "123", "Year": 2025, "Code": "99"},
+        {"FactorType": "human", "MFN": "123", "Year": 2025, "Code": "99"},
+        {"FactorType": "human", "MFN": "456", "Year": 2025, "Code": "99"},
+        {"FactorType": "vehicle", "MFN": "789", "Year": 2025, "Code": "45"},
+    ])
+    dataset = SimpleNamespace(factor_records=records)
+    config = make_config()
+
+    invalid = FactorCodeValidityRule().evaluate(dataset, config).evidence
+    conflicts = FactorNoneDetectedConflictRule().evaluate(dataset, config).evidence
+
+    assert [(item.mfn, item.supporting_values["NormalizedCode"]) for item in invalid] == [("789", "45")]
+    assert len(conflicts) == 1
+    assert conflicts[0].mfn == "123"
+    assert conflicts[0].supporting_values["Codes"] == ["01", "99"]

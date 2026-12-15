@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 """Kentucky contributing-factor codes used by the dashboard review filters."""
 
 FACTOR_CATALOGS = {

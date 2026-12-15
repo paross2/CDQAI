@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 """A repeatable local run using only fabricated records and isolated outputs."""
 from __future__ import annotations
 

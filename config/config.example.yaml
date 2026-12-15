@@ -1,7 +1,9 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 person_severity:
   enabled: false
   table: "YOUR_DATABASE.YOUR_SCHEMA.YOUR_PERSON_DATA_SOURCE"
+  crash_injured_count_field: "NumberInjured"
+  crash_killed_count_field: "NumberKilled"
 
 review_priority:
   # Set this to the source column representing crash severity.
@@ -24,16 +26,6 @@ review_priority:
     other_injury: 0.25
     property_damage: 0.0
     unknown: 0.0
-
-analyst_guidance:
-  enabled: false
-  # Exact installed local Llama tag. No downloads or cloud fallback are performed.
-  model: ""
-  port: 11434
-  # Set true only after an authorized operator disables Ollama cloud and restarts it.
-  local_only_confirmed: false
-  max_findings: 20
-  timeout_seconds: 60
 
 scooter_classifier:
   enabled: false
@@ -77,7 +69,7 @@ factor_review:
 project:
   name: "Crash Data Quality Artificial Intelligence"
   short_name: "CDQAI"
-  version: "2.5.1"
+  version: "2.5.2"
   milestone: "AI Powered Crash Data Anomaly Detector"
 
 paths:
@@ -150,7 +142,7 @@ models:
     chunk_overlap_tokens: 32
     sentence_review:
       enabled: true
-      max_records: 20
+      max_records: 100
       max_sentences: 12
     batch_size: 256
     contamination: 0.02
@@ -197,6 +189,42 @@ rules:
       - "00"
       - "n"
       - "no"
+
+  crash_severity_code_validity:
+    enabled: true
+
+  factor_code_validity:
+    enabled: true
+
+  factor_none_detected_conflict:
+    enabled: true
+
+  narrative_distraction_factor:
+    enabled: true
+    year_field: "YR"
+    matching_human_factor_codes: ["02", "04"]
+
+  temporal_consistency:
+    enabled: true
+    date_field: "CollisionDate"
+    year_field: "YR"
+    date_format: "%Y%m%d"
+    day_of_week_field: "CollisionDayWeekCode"
+    # Configure from the applicable source codebook; leave empty to skip weekday checks.
+    day_of_week_codes: {}
+
+  additional_code_domains:
+    enabled: true
+    fields: {}
+    # Example after verifying the source codebook:
+    # fields:
+    #   "YOUR_CODE_FIELD":
+    #     valid_codes: ["01", "02", "99"]
+
+  duplicate_crash_records:
+    enabled: true
+    year_field: "YR"
+    signature_fields: ["CollisionDate", "NumberInjured", "NumberKilled", "KABCO"]
 
 context:
   kentucky_dvmt:

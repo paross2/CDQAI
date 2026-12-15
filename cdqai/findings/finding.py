@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 from dataclasses import dataclass
 from cdqai.evidence.objects import Evidence
@@ -22,9 +22,6 @@ class Finding:
     completeness_bonus: float = 0.0
     priority_rationale: str = ""
     review_facts: tuple[dict, ...] = ()
-    llm_guidance: str = ""
-    llm_status: str = "Disabled"
-    llm_model: str = ""
 
     def to_dict(self) -> dict:
         ranked = ranking_evidence(self.evidence)
@@ -50,6 +47,4 @@ class Finding:
             "NarrativeCompletenessBonus": self.completeness_bonus,
             "PriorityRationale": self.priority_rationale,
             "ReviewFacts": self.review_facts,
-            "LLMGuidance": self.llm_guidance, "LLMStatus": self.llm_status,
-            "LLMModel": self.llm_model,
         }

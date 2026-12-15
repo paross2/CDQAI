@@ -1,7 +1,8 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 import time
 from datetime import datetime
@@ -52,8 +53,30 @@ def log_banner(logger, config, subtitle: str | None = None) -> None:
 
 
 def _create_dated_output_directory(config, run_time: datetime | None = None) -> Path:
-    timestamp = (run_time or datetime.now()).strftime("%m__%d_%Y_%H-%M")
-    output_dir = config.outputs_dir / f"test_run_live_{timestamp}"
+    timestamp = (run_time or datetime.now()).strftime("%m-%d-%Y_%I%M%p").upper()
+    output_root = config.outputs_dir
+    output_dir = output_root / f"CDQAI_TestRun-{timestamp}"
+    if output_dir.exists():
+        raise FileExistsError(f"Run output directory already exists: {output_dir}")
+
+    output_root.mkdir(parents=True, exist_ok=True)
+    previous_runs = sorted({
+        path
+        for pattern in ("CDQAI_TestRun-*", "test_run_live_*")
+        for path in output_root.glob(pattern)
+        if path.is_dir()
+    })
+    if previous_runs:
+        archive_dir = output_root / "older runs"
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        for previous_run in previous_runs:
+            destination = archive_dir / previous_run.name
+            suffix = 2
+            while destination.exists():
+                destination = archive_dir / f"{previous_run.name} ({suffix})"
+                suffix += 1
+            shutil.move(str(previous_run), str(destination))
+
     output_dir.mkdir(parents=False, exist_ok=False)
     config.raw["paths"]["outputs_dir"] = str(output_dir)
     return output_dir
@@ -103,6 +126,17 @@ def load_dataset(config, logger, refresh_cache: bool = False):
             write_dataframe_cache(dataset.merged, config.merged_cache_path, logger)
 
     return attach_person_severity(dataset, config, logger, db=db)
+
+
+def load_factor_records_if_enabled(dataset, config, logger):
+    if config.raw.get("factor_review", {}).get("enabled") is not True:
+        return
+    if dataset.factor_records is not None:
+        return
+    with timed_step(logger, "Loading projected contributing-factor codes"):
+        db = DatabaseManager(config=config, logger=logger)
+        db.test_connection()
+        dataset.factor_records = db.load_factor_records()
 
 
 def run_data_pipeline(refresh_cache: bool = False) -> int:
@@ -179,6 +213,7 @@ def run_rules(refresh_cache: bool = False) -> int:
 
     try:
         dataset = load_dataset(config, logger, refresh_cache=refresh_cache)
+        load_factor_records_if_enabled(dataset, config, logger)
 
         with timed_step(logger, "Writing dataset outputs"):
             write_dataset_outputs(dataset, config, logger)
@@ -223,7 +258,6 @@ def run_all(
     from cdqai.evidence.engine import EvidenceCollection
     from cdqai.evidence.model_evidence import build_model_evidence
     from cdqai.findings.engine import FindingEngine
-    from cdqai.llm.analyst_guidance import add_analyst_guidance
     from cdqai.reports.dashboard_report import write_dashboard
     from cdqai.reports.finding_report import write_finding_outputs
     from cdqai.reports.model_report import write_model_outputs
@@ -239,7 +273,7 @@ def run_all(
             log_banner(logger, config, "Unified evidence pipeline could not prepare its dated output folder.")
             logger.exception("Could not create a unique dated output directory.")
             return 1
-        config.raw["paths"]["logs_dir"] = str(output_dir)
+        config.raw["paths"]["logs_dir"] = str(output_dir / "logs")
     logger = setup_logger(config.logs_dir, config.log_level)
     log_banner(logger, config, "Unified evidence pipeline starting.")
     try:
@@ -250,12 +284,7 @@ def run_all(
         with timed_step(logger, "Writing dataset outputs"):
             write_dataset_outputs(dataset, config, logger)
             write_field_manifest(dataset, config, logger)
-        if config.raw.get("factor_review", {}).get("enabled") is True:
-            with timed_step(logger, "Loading projected contributing-factor codes"):
-                if dataset.factor_records is None:
-                    db = DatabaseManager(config=config, logger=logger)
-                    db.test_connection()
-                    dataset.factor_records = db.load_factor_records()
+        load_factor_records_if_enabled(dataset, config, logger)
         with timed_step(logger, "Running deterministic rules"):
             rule_evidence = RuleEngine(config=config, logger=logger).run(dataset)
         scooter_evidence = EvidenceCollection(items=[])
@@ -282,15 +311,12 @@ def run_all(
             write_evidence_outputs(evidence, config, logger)
         with timed_step(logger, "Synthesizing analyst findings"):
             findings = FindingEngine().run(evidence, dataset=dataset, config=config)
-        with timed_step(logger, "Preparing analyst review guidance"):
-            findings, guidance_metadata = add_analyst_guidance(findings, config, logger)
         with timed_step(logger, "Writing findings"):
             write_finding_outputs(findings, dataset, config, logger)
         with timed_step(logger, "Writing dashboard"):
             write_dashboard(dataset, evidence, findings, config, logger)
         elapsed = time.perf_counter() - start
         metadata = dict(model_metadata)
-        metadata["analyst_guidance"] = guidance_metadata
         metadata.update({
             "rule_evidence": len(rule_evidence.items),
             "model_evidence": len(model_evidence.items),
@@ -300,7 +326,8 @@ def run_all(
         })
         write_run_manifest(config, elapsed, dataset.metadata, model_metadata=metadata)
         logger.info("CDQAI unified evidence pipeline completed successfully.")
-        logger.info("Run outputs and log: %s", config.outputs_dir)
+        logger.info("Run outputs: %s", config.outputs_dir)
+        logger.info("Run logs: %s", config.logs_dir)
         return 0
     except Exception:
         logger.exception("CDQAI unified evidence pipeline failed.")

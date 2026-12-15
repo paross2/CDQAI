@@ -1,5 +1,16 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # Changelog
+
+## Unreleased
+
+## 2.5.2 - AI Powered Crash Data Anomaly Detector
+
+- Removes optional generative review drafts and setup utilities; deterministic evidence facts and priority explanations remain.
+- Expands deterministic QA with configured crash-severity mapping checks, optional person-key and injury-code findings, factor-code domain and `99` consistency checks, and common injury-narrative negation handling.
+- Adds review-only checks for explicit narrative phone/distraction phrases against coded Human Factor values, guarded crash/person injury-count reconciliation, crash date/year consistency, repeated crash identifiers, and explicitly configured additional code domains.
+- Preserves exact narrative phrase spans for highlighting and increases the default model sentence-review limit from 20 to 100 narratives.
+- Groups deterministic rule evidence into one priority source family while preserving individual rule IDs, preventing multiple rules alone from counting as independent corroboration.
+- Updates the dashboard and user-facing documentation for the expanded deterministic checks and replaces the launcher header with a legible ASCII CDQAI banner.
 
 ## 2.5.1 - Public Configuration Privacy
 

@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import html
@@ -128,7 +128,10 @@ def _factor_filter_html(factor_type: str, lookup: dict[tuple[str, str, str], lis
         'padding:8px;background:white;border:1px solid #aeb9c4;border-radius:5px">'
         '<div class="factor-filter-actions">'
         f'<button type="button" class="factor-select-all"{disabled}>Select all</button> '
-        f'<button type="button" class="factor-clear"{disabled}>Clear</button></div>'
+        f'<button type="button" class="factor-clear"{disabled}>Clear</button> '
+        f'<label class="factor-match-all-label"><span>Any (OR)</span>'
+        f'<input type="checkbox" class="factor-match-all" aria-label="Require all selected codes"{disabled}> '
+        '<span>All (AND)</span></label></div>'
         f'{options}{load_note}'
         '</div></details>'
     )
@@ -226,23 +229,15 @@ def _highlight_narrative(text: object, terms: object) -> str:
     return f'<div class="narrative-evidence">{"".join(pieces)}</div><p class="attribution-note">{html.escape(str(payload["evidenceExplanation"]))}</p>'
 
 
-def _review_guidance_html(row) -> str:
+def _review_context_html(row) -> str:
     facts = row.get("ReviewFacts", ())
     facts = facts if isinstance(facts, (list, tuple)) else ()
     items = "".join(f'<li><strong>{html.escape(str(fact["id"]))}</strong> '
                     f'{html.escape(str(fact["text"]))}<br><small>Fields: '
                     f'{html.escape(", ".join(fact["fields"]))}</small></li>' for fact in facts)
     breadcrumbs = f'<ol>{items}</ol>' if items else '<p>No additional field-level review context is available.</p>'
-    draft = str(row.get("LLMGuidance", "") or "")
-    status = html.escape(str(row.get("LLMStatus", "Disabled")))
-    model = html.escape(str(row.get("LLMModel", "") or ""))
-    guidance = (f'<p style="white-space:pre-wrap">{html.escape(draft)}</p>' if draft else
-                '<p>Use the recorded evidence and deterministic recommendation above.</p>')
     return (f'<div class="detail-wide"><h4>Recorded triggers and fields worth checking</h4>{breadcrumbs}</div>'
-            f'<div class="detail-wide"><h4>Why this priority?</h4><p>{html.escape(str(row.get("PriorityRationale", "")))}</p></div>'
-            f'<div class="detail-wide"><h4>Local Llama review draft</h4><p>{status} {model}</p>{guidance}'
-            '<p class="attribution-note">Optional analyst breadcrumbs, not new evidence. '
-            'Verify statements against the cited evidence. A generated draft does not change the score or findings.</p></div>')
+            f'<div class="detail-wide"><h4>Why this priority?</h4><p>{html.escape(str(row.get("PriorityRationale", "")))}</p></div>')
 
 
 def _finding_details_cell(
@@ -259,7 +254,7 @@ def _finding_details_cell(
         f'<div><h4>Issue categories</h4><p>{html.escape(str(row.get("IssueCategories", "")))}</p></div>'
         f'<div><h4>Quality characteristics</h4><p>{html.escape(str(row.get("QualityCharacteristics", "")))}</p></div>'
         f'<div class="detail-wide"><h4>Explanation</h4><p>{html.escape(str(row.get("Explanation", "")))}</p></div>'
-        f'{_review_guidance_html(row)}'
+        f'{_review_context_html(row)}'
         f'<div class="detail-wide"><h4>Evidence sources</h4><p>{html.escape(str(row.get("RuleIDs", "")))}</p></div>'
         f'{_factor_detail_html(mfn, year, factor_lookup, factor_data_loaded)}'
         f'<div class="detail-wide"><h4>Narrative evidence</h4><div class="narrative-slot" data-mfn="{html.escape(mfn)}"><p class="loading-note">Open this record to load the complete narrative and highlighted evidence.</p></div></div>'
@@ -301,7 +296,9 @@ def _write_paginated_findings_assets(
 ) -> str:
     page_size = 100
     chunk_size = 500
-    detail_prefix = "dashboard_finding_details_"
+    detail_prefix = "dashboard_data/dashboard_finding_details_"
+    asset_dir = output_dir / "dashboard_data"
+    asset_dir.mkdir(parents=True, exist_ok=True)
     records = []
     details = {}
     narratives = {}
@@ -339,7 +336,7 @@ def _write_paginated_findings_assets(
             write_chunk()
     write_chunk()
 
-    index_name = "dashboard_findings_index.js"
+    index_name = "dashboard_data/dashboard_findings_index.js"
     index_path = output_dir / index_name
     index_path.write_text(
         "window.CDQAIAllFindings = "
@@ -444,6 +441,9 @@ def _findings_table(
 .finding-filters .factor-filter-section h4,.finding-filters .narrative-factor-placeholder h4{{margin:0;color:#17365d}}
 .finding-filters .factor-filter-section>p,.finding-filters .narrative-factor-placeholder>p{{margin:2px 0 8px;font-size:12px;color:#596673}}
 .finding-filters .narrative-factor-placeholder{{padding:10px;border:1px dashed #aeb9c4;border-radius:5px;background:#fff}}
+.finding-filters .factor-filter-actions{{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}}
+.finding-filters .factor-match-all-label{{display:inline-flex;flex-direction:row;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#34495e}}
+.finding-filters .factor-match-all{{width:16px!important;height:16px;margin:0;padding:0!important}}
 .finding-filters .filter-footer{{justify-content:flex-start}}
 .finding-filters .clear-filters{{flex:0 0 auto;padding:8px 12px;border:1px solid #b42318;border-radius:5px;background:#b42318;color:white;font:inherit;font-weight:600;cursor:pointer}}
 .finding-filters .clear-filters:hover{{background:#912018;border-color:#912018}}
@@ -467,7 +467,7 @@ def _findings_table(
 {factor_filters}
 </div>
 </div>
-<div class="narrative-factor-placeholder"><h4>Narrative-derived factors</h4><p>Placeholder — narrative-derived factor detection is not implemented. This section does not affect the current filters.</p></div>
+<div class="narrative-factor-placeholder"><h4>Narrative-derived factors</h4><p>General narrative factor extraction is not implemented. A narrow phone/distraction phrase check appears as a review finding when matching factor data is loaded; it does not infer a cause or populate this filter. This section does not affect the current filters.</p></div>
 <div class="filter-footer"><button type="button" class="clear-filters">Clear filters</button><span class="filter-count" aria-live="polite"></span></div></div>'''
     pagination = ""
     if paginated:
@@ -494,6 +494,37 @@ def build_how_cdqai_works_html(config: CDQAIConfig) -> str:
     injury_fields_text = ", ".join(str(x) for x in injury_fields)
     no_injury_values = injury_cfg.get("no_injury_values", [])
     no_injury_text = ", ".join(str(x) for x in no_injury_values)
+    severity_field = str(config.raw.get("review_priority", {}).get("severity_field", "KABCO"))
+    severity_rule_enabled = rules.get("crash_severity_code_validity", {}).get("enabled", True)
+    severity_rule_description = (
+        "The enabled rule checks"
+        if severity_rule_enabled else "When enabled, the rule checks"
+    )
+    person_review_enabled = config.raw.get("person_severity", {}).get("enabled") is True
+    factor_review_enabled = config.raw.get("factor_review", {}).get("enabled") is True
+    person_review_description = (
+        "The enabled optional person-severity review checks"
+        if person_review_enabled else "When enabled, optional person-severity review checks"
+    )
+    factor_review_description = (
+        "The enabled optional factor review checks"
+        if factor_review_enabled else "When enabled, optional factor review checks"
+    )
+    distraction_cfg = rules.get("narrative_distraction_factor", {})
+    distraction_enabled = bool(distraction_cfg.get("enabled", True)) and factor_review_enabled
+    distraction_codes = ", ".join(str(code) for code in distraction_cfg.get("matching_human_factor_codes", ["02", "04"]))
+    person_cfg = config.raw.get("person_severity", {})
+    injured_count_field = str(person_cfg.get("crash_injured_count_field", "NumberInjured"))
+    killed_count_field = str(person_cfg.get("crash_killed_count_field", "NumberKilled"))
+    temporal_cfg = rules.get("temporal_consistency", {})
+    temporal_enabled = bool(temporal_cfg.get("enabled", True))
+    temporal_date_field = str(temporal_cfg.get("date_field", "CollisionDate"))
+    temporal_year_field = str(temporal_cfg.get("year_field", "YR"))
+    weekday_configured = bool(temporal_cfg.get("day_of_week_codes", {}))
+    code_domains_cfg = rules.get("additional_code_domains", {})
+    code_domain_fields = list(code_domains_cfg.get("fields", {}))
+    duplicate_cfg = rules.get("duplicate_crash_records", {})
+    duplicate_enabled = bool(duplicate_cfg.get("enabled", True))
 
     models = config.raw.get("models", {})
     structured = models.get("structured", {})
@@ -512,14 +543,10 @@ def build_how_cdqai_works_html(config: CDQAIConfig) -> str:
     high_threshold = float(model_evidence.get("high_percentile", 99.75))
     critical_threshold = float(model_evidence.get("critical_percentile", 99.9))
     multi_min = int(model_evidence.get("multi_model_minimum", 2))
-    severity_field = str(config.raw.get("review_priority", {}).get("severity_field", "KABCO"))
     priority_rows = ""
     for group in GROUPS:
         bonus, weight = priority_settings(config, group)
         priority_rows += f'<tr><td>{html.escape(group.replace("_", " "))}</td><td>{weight:g}</td><td>+{bonus:g}</td></tr>'
-    guidance_cfg = config.raw.get("analyst_guidance", {})
-    guidance_state = "enabled" if guidance_cfg.get("enabled", False) else "disabled"
-
     return f'''
 <div id="how-cdqai-works">
 <p>CDQAI combines transparent data-quality rules with machine-learning anomaly detection. It does not declare that a crash record is wrong. It identifies observable evidence that may justify human review and organizes that evidence into a prioritized analyst queue.</p>
@@ -533,9 +560,17 @@ def build_how_cdqai_works_html(config: CDQAIConfig) -> str:
 <li><strong>Missing narrative:</strong> the narrative is null, blank, or whitespace only.</li>
 <li><strong>Sparse narrative:</strong> a nonblank narrative is shorter than the configured minimum of <strong>{sparse_length} characters</strong>. This is a review signal, not a conclusion that the narrative is incorrect.</li>
 <li><strong>Missing required field:</strong> a configured required value is null or blank. Current crash-record required fields: <strong>{html.escape(required_text)}</strong>.</li>
-<li><strong>Narrative injury conflict:</strong> injury-, EMS-, hospital-, fatality-, or death-related narrative language is compared with available coded injury fields. Candidate fields are <strong>{html.escape(injury_fields_text)}</strong>. Configured no-injury values include <strong>{html.escape(no_injury_text)}</strong>. The rule identifies a possible inconsistency; it does not determine which source is correct.</li>
+<li><strong>Narrative injury conflict:</strong> positive injury-, EMS-, hospital-, fatality-, or death-related narrative language is compared with available coded injury fields. Candidate fields are <strong>{html.escape(injury_fields_text)}</strong>. Configured no-injury values include <strong>{html.escape(no_injury_text)}</strong>. Common local negations are excluded. This phrase check does not resolve which person a statement refers to or which source is correct.</li>
+<li><strong>Unmapped crash severity:</strong> {severity_rule_description} nonblank values in configured field <code>{html.escape(severity_field)}</code> against the configured crash-severity code mapping, when the field is present. Unmapped values remain review signals; CDQAI does not infer a replacement.</li>
+<li><strong>Person-record integrity and codes:</strong> {person_review_description} matched person rows for missing or duplicate unit/person keys and blank or currently unmapped injury-severity codes. Code <code>09</code> remains unresolved rather than invalid.</li>
+<li><strong>Possible uncoded distraction:</strong> {"The enabled rule" if distraction_enabled else "When factor review and this rule are enabled, the rule"} checks explicit, locally non-negated phone-use or distraction phrases against Human Factor codes <code>{html.escape(distraction_codes)}</code>. It preserves the exact passage for review and does not establish driver identity or causation.</li>
+<li><strong>Crash/person injury counts:</strong> {person_review_description} compares crash fields <code>{html.escape(injured_count_field)}</code> and <code>{html.escape(killed_count_field)}</code> with matched person severity counts only when person keys and severity values are complete.</li>
+<li><strong>Date/year consistency:</strong> {"The enabled rule" if temporal_enabled else "When enabled, the rule"} validates <code>{html.escape(temporal_date_field)}</code> using format <code>{html.escape(str(temporal_cfg.get("date_format", "%Y%m%d")))}</code> and compares its year with <code>{html.escape(temporal_year_field)}</code>. {"Weekday consistency is checked using the configured code map." if weekday_configured else "Weekday checks require an explicitly configured source-code map and are not active in this run."}</li>
+<li><strong>Repeated crash identifiers:</strong> {"The enabled rule" if duplicate_enabled else "When enabled, the rule"} checks repeated MFN/year groups in raw crash records. With merged-cache data, it flags only distinct configured crash attributes; exact duplicate source rows cannot be distinguished from join fan-out.</li>
+<li><strong>Additional code domains:</strong> {"The enabled rule checks configured domains for " + html.escape(", ".join(code_domain_fields) if code_domain_fields else "no additional fields") + ". It does not infer allowed values." if code_domains_cfg.get("enabled", True) else "The rule is disabled. It validates only explicitly configured source-code domains and never infers allowed values."}</li>
+<li><strong>Contributing-factor codes:</strong> {factor_review_description} validate loaded factor values against the current project catalogs when the corresponding deterministic rules are enabled; nonblank unmapped factor codes are reported. Code <code>99</code> (“None Detected”) appearing with another code for the same factor group/year is flagged as a possible inconsistency.</li>
 </ul>
-<p>Each rule-generated evidence item records the MFN, evidence category, severity, confidence, source rule, relevant fields, and supporting values.</p>
+<p>Each rule-generated evidence item records the MFN, evidence category, severity, confidence, source rule, relevant fields, and supporting values. Unmapped codes may reflect a changed codebook or local mapping; they are not automatically deemed incorrect. Deterministic rules share one source family for priority and corroboration, so multiple rule IDs alone do not create an independent-signal bonus.</p>
 
 <h3>3. Score structured crash variables</h3>
 <p>The structured model uses an <strong>Isolation Forest</strong> to evaluate unusual combinations of approved numeric crash variables. Identifiers, geography, county, raw HHMM time, and context fields are excluded. Infinite values become missing and numeric missing values use median imputation. There is no schema-order feature limit or robust-scaling step. Observed field-tail comparisons are review context, not causal feature attribution.</p>
@@ -561,16 +596,16 @@ def build_how_cdqai_works_html(config: CDQAIConfig) -> str:
 <p>A <strong>Multi-Model Anomaly</strong> requires at least <strong>{multi_min}</strong> qualifying base model types (structured and narrative). Ensemble and multi-model summaries are derived from these base signals; they do not add independent corroboration.</p>
 
 <h3>6. Synthesize findings by MFN</h3>
-<p>CDQAI groups all rule and model evidence by MFN. Version {html.escape(config.version)} uses a <strong>deterministic Finding Engine</strong>; it does not use Llama or another large language model. Records containing only missing- or sparse-narrative evidence remain completeness findings and are excluded from the actionable queue unless another signal exists.</p>
+<p>CDQAI groups all rule and model evidence by MFN. Version {html.escape(config.version)} uses a <strong>deterministic Finding Engine</strong> to synthesize evidence into findings. Records containing only missing- or sparse-narrative evidence remain completeness findings and are excluded from the actionable queue unless another signal exists.</p>
 <p>The engine keeps substantive evidence separate from narrative completeness. Derived model summaries do not add source-diversity bonuses when base evidence is present. Crash severity is read from the explicitly configured field <code>{html.escape(severity_field)}</code>; unrecognized or missing codes remain unknown.</p>
 <p class="formula"><code>Priority = substantive evidence score + bounded narrative-completeness adjustment</code></p>
-<p>The substantive score uses twice the maximum severity and twice the maximum confidence, with the narrative-model components scaled by the multiplier below. Source diversity adds 0.75 per additional substantive source (up to three) plus 2 for multiple substantive sources. Completeness adds no confidence or agreement bonus. Completeness-only findings have a zero substantive score and stay outside the actionable queue. Scores map to Critical (13+), High (10–&lt;13), Medium (7–&lt;10), or Low (&lt;7).</p>
+<p>The substantive score uses twice the maximum severity and twice the maximum confidence, with the narrative-model components scaled by the multiplier below. Source diversity adds 0.75 per additional substantive source family (up to three) plus 2 when there are multiple independent families. Deterministic rule IDs remain visible but share one source family, so multiple rules alone do not increase source diversity. Completeness adds no confidence or agreement bonus. Completeness-only findings have a zero substantive score and stay outside the actionable queue. Scores map to Critical (13+), High (10–&lt;13), Medium (7–&lt;10), or Low (&lt;7).</p>
 <table class="data"><thead><tr><th>Crash severity group</th><th>Narrative priority multiplier</th><th>Missing/sparse narrative adjustment</th></tr></thead><tbody>{priority_rows}</tbody></table>
 <p>These are configurable review-policy weights, not calibrated error probabilities. Raw anomaly percentiles are retained. Unknown crash severity is not treated as a minor crash.</p>
-<p>Analyst explanations are assembled transparently from the messages attached to the evidence items. Duplicate messages are removed and the remainder are combined. No generative model creates new evidence or determines ground truth.</p>
+<p>Analyst explanations are assembled transparently from the messages attached to the evidence items. Duplicate messages are removed and the remainder are combined; findings remain grounded in recorded evidence.</p>
 
 <h3>7. Produce analyst and management reports</h3>
-<p>Recorded triggers and fields worth checking accompany the deterministic explanation. Optional local Llama guidance is <strong>{guidance_state}</strong>. It drafts evidence-referenced review suggestions for a bounded number of top actionable findings after scoring. Drafts are separate, unverified analyst aids and cannot change scores, evidence, or rank. If local generation is unavailable, deterministic reports remain available.</p>
+<p>Recorded triggers, fields worth checking, and priority rationales accompany the deterministic explanations.</p>
 <p>CDQAI exports record-level evidence, synthesized findings, actionable and top-priority queues, annual findings summaries, model scores, run-level statistics, and this HTML dashboard. Annual summaries use the crash year associated with each MFN when a supported year field is available.</p>
 <p><strong>Interpretation:</strong> the reports describe evidence observed during this run. Model percentiles measure relative unusualness within the analyzed dataset, not probability of error.</p></div>'''
 
@@ -595,7 +630,7 @@ def write_dashboard(dataset: CrashDataset, evidence: EvidenceCollection, finding
         "Findings with unknown crash severity": sum(f.crash_severity == "unknown" for f in findings),
     }
     pd.DataFrame([{"Metric": k, "Value": v, "Interpretation": "Observed evidence; not a conclusion of error"} for k, v in metrics.items()]).to_csv(
-        config.outputs_dir / outputs.get("dashboard_summary_file", "dashboard_summary.csv"), index=False
+        config.evidence_path(outputs.get("dashboard_summary_file", "dashboard_summary.csv")), index=False
     )
     cards = "".join(f'<div class="card"><strong>{v:,}</strong><span>{html.escape(k)}</span></div>' for k, v in metrics.items())
     top = pd.DataFrame([x.to_dict() for x in actionable[:50]])
@@ -682,7 +717,7 @@ def write_dashboard(dataset: CrashDataset, evidence: EvidenceCollection, finding
             "NarrativeAnalysis": json.dumps(value["analysis"]),
         })
     evidence_frame = pd.DataFrame(evidence_rows)
-    evidence_path = config.outputs_dir / outputs.get("finding_evidence_file", "finding_evidence.parquet")
+    evidence_path = config.evidence_path(outputs.get("finding_evidence_file", "finding_evidence.parquet"))
     try:
         evidence_frame.to_parquet(evidence_path, index=False)
     except (ImportError, ModuleNotFoundError, ValueError) as exc:
@@ -699,8 +734,7 @@ def write_dashboard(dataset: CrashDataset, evidence: EvidenceCollection, finding
         "<li><strong>Narrative embeddings:</strong> sentence-transformers/all-MiniLM-L6-v2</li>"
         "<li><strong>Embedding ecosystem:</strong> Sentence Transformers and Hugging Face</li>"
         "<li><strong>Narrative anomaly detection:</strong> Isolation Forest over semantic embeddings</li>"
-        "<li><strong>Finding engine:</strong> Deterministic</li>"
-        f"<li><strong>Optional analyst guidance:</strong> {html.escape(str(config.raw.get('analyst_guidance', {}).get('model', '') or 'Disabled / not configured'))}; separate from scoring</li></ul>"
+        "<li><strong>Finding engine:</strong> Deterministic</li></ul>"
     )
     provenance = f'''<div id="about-cdqai"><div class="detail-grid">
 <div><h3>Project</h3><p><strong>{html.escape(config.project_name)} ({html.escape(config.short_name)})</strong><br>Version {html.escape(config.version)}<br>{html.escape(RELEASE_NAME)}</p></div>
@@ -721,6 +755,7 @@ def write_dashboard(dataset: CrashDataset, evidence: EvidenceCollection, finding
 <details class="accordion"><summary>About CDQAI</summary><div class="accordion-content">{provenance}</div></details>
 <details class="accordion" open><summary>Top Actionable Findings</summary><div class="accordion-content"><div class="block-expansion-controls" data-table="top-findings-table"><button type="button" class="clear-filters expand-block" data-open="true">Expand all</button> <button type="button" class="clear-filters expand-block" data-open="false">Collapse all</button><span> Applies only to this block.</span></div><p>Expand a row for evidence agreement, recommended action, explanation, and sources. Click a column heading to sort.</p>{_findings_table(top, "top-findings-table", factor_lookup=factor_lookup, factor_data_loaded=factor_data_loaded)}{REVIEW_CONTROLS}</div></details>
 <details class="accordion"><summary>All Findings</summary><div class="accordion-content"><div class="block-expansion-controls" data-table="all-findings-table"><button type="button" class="clear-filters expand-block" data-open="true">Expand page</button> <button type="button" class="clear-filters expand-block" data-open="false">Collapse page</button><span> Applies only to the current page.</span></div><p>Search and filter the complete findings set. Navigate pages to review all matching records. Click a column heading to sort the complete result set.</p>{_findings_table(all_findings, "all-findings-table", include_filters=True, factor_lookup=factor_lookup, factor_data_loaded=factor_data_loaded, paginated=True)}</div></details>
+<details class="accordion"><summary>Narrative-Derived Classifications</summary><div class="accordion-content"><div class="note"><strong>No field-level narrative classifications are available in this run.</strong><p>CDQAI does not yet produce extracted field values from narratives. Narrative anomaly scores and scooter coding-review alerts remain in All Findings; they are different kinds of output.</p></div></div></details>
 <section><h2>Important Limitations</h2><p>Crash data alone cannot fully measure accessibility, timeliness, or integration across systems. Model percentiles describe relative unusualness within the analyzed dataset, not probability of error. Missing and sparse narratives are reported as completeness evidence and are excluded from the actionable queue unless another signal exists.</p></section></main>
 <footer><strong>Crash Data Quality Artificial Intelligence (CDQAI)</strong><br>Version {html.escape(config.version)} · Kentucky Transportation Center · University of Kentucky<br>Generated: {generated}</footer><script src="{html.escape(str(finding_index_name))}"></script><script>
 function findingGroups(table){{const groups=[],rows=table.tBodies[0].rows;for(let index=0;index<rows.length;index++){{const row=rows[index];if(row.classList.contains('finding-summary'))groups.push([row,row.nextElementSibling]);}}return groups;}}
@@ -749,7 +784,7 @@ function loadFindingChunk(index){{
  const promise=new Promise((resolve,reject)=>{{
   const script=document.createElement('script');script.src=filename;
   script.onload=()=>{{const asset=window.CDQAIAllFindingDetails?.[chunk];if(asset){{rememberFindingChunk(chunk);resolve(asset);}}else reject(new Error(filename+' loaded without its detail data.'));}};
-  script.onerror=()=>reject(new Error('Could not load '+filename+'. Keep the dashboard and its detail files together.'));
+  script.onerror=()=>reject(new Error('Could not load '+filename+'. Keep the dashboard_data folder from the same run beside this dashboard.'));
   document.head.appendChild(script);
  }});
  findingChunkPromises.set(chunk,promise);
@@ -766,7 +801,7 @@ function focusNarrativeEvidence(slot) {{
  if(mark) panel.scrollTop=Math.max(0,mark.offsetTop-24);
 }}
 function renderNarrative(mfn,slot) {{
- if(!window.CDQAINarratives) {{slot.innerHTML='<p class="missing-narrative"><strong>Narrative companion unavailable.</strong> Keep dashboard_findings_index.js and its detail files from the same run together, then reload this page.</p>';return;}}
+ if(!window.CDQAINarratives) {{slot.innerHTML='<p class="missing-narrative"><strong>Narrative companion unavailable.</strong> Keep the dashboard_data folder from the same run beside this dashboard, then reload this page.</p>';return;}}
  const item=window.CDQAINarratives[mfn];
  if(!item||!String(item.narrativeFull||'').trim()) {{slot.innerHTML='<p class="missing-narrative"><strong>Narrative unavailable.</strong> Restore or rejoin the source narrative before spot-checking this record.</p>';return;}}
  const text=Array.from(String(item.narrativeFull)),spans=[...(item.evidenceSpans||[])].filter(s=>Number.isInteger(s.start)&&Number.isInteger(s.end)&&s.start>=0&&s.end>s.start&&s.end<=text.length&&text.slice(s.start,s.end).join('')===s.text).sort((a,b)=>a.start-b.start);
@@ -809,7 +844,7 @@ for(const table of document.querySelectorAll('table.sortable')){{if(table.datase
 for(const controls of document.querySelectorAll('.finding-filters')){{
  const table=document.getElementById(controls.dataset.table),pagination=document.querySelector(`.pagination-controls[data-table="${{controls.dataset.table}}"]`),metadata=window.CDQAIAllFindings;
  const search=controls.querySelector('.filter-search'),issue=controls.querySelector('.filter-issue'),strength=controls.querySelector('.filter-strength'),analyst=controls.querySelector('.filter-analyst'),narrative=controls.querySelector('.filter-narrative'),minimum=controls.querySelector('.filter-confidence-min'),maximum=controls.querySelector('.filter-confidence-max'),count=controls.querySelector('.filter-count'),factorFilters=[...controls.querySelectorAll('.factor-filter')];
- if(!metadata||!table||!pagination){{count.textContent='Findings index unavailable. Keep dashboard_findings_index.js beside this dashboard.';continue;}}
+ if(!metadata||!table||!pagination){{count.textContent='Findings index unavailable. Keep the dashboard_data folder from the same run beside this dashboard.';continue;}}
  const records=metadata.records,previous=pagination.querySelector('.page-previous'),next=pagination.querySelector('.page-next'),pageStatus=pagination.querySelector('.page-status'),pageSizeInput=pagination.querySelector('.page-size');
  let generation=0,searchTimer,pageSize=Number(pageSizeInput.value)||metadata.pageSize,page=1,filteredIndices=[],sortColumn=0,sortAscending=true;
  const renderPage=()=>{{
@@ -833,13 +868,19 @@ for(const controls of document.querySelectorAll('.finding-filters')){{
   const matches=[];
   const selectedFactors=Object.fromEntries(factorFilters.map(filter=>[filter.dataset.factorType,new Set([...filter.querySelectorAll('.factor-option:checked')].map(input=>input.value))]));
   const selectedCodes=Object.fromEntries(Object.entries(selectedFactors).map(([type,codes])=>[type,[...codes]]));
+  const matchAllCodes=Object.fromEntries(factorFilters.map(filter=>[filter.dataset.factorType,filter.querySelector('.factor-match-all').checked]));
+  const matchesFactorCodes=(type,recordCodes)=>{{
+   const selected=selectedCodes[type];
+   if(!selected.length)return true;
+   return matchAllCodes[type]?selected.every(code=>recordCodes.includes(code)):selected.some(code=>recordCodes.includes(code));
+  }};
   for(const filter of factorFilters){{const selected=selectedFactors[filter.dataset.factorType],summary=filter.querySelector('summary');summary.textContent=selected.size?`${{selected.size}} selected`:`All ${{filter.dataset.label}}`;}}
   count.textContent='Filtering all findings…';
   const processBatch=start=>{{
    if(current!==generation)return;
    const end=Math.min(start+5000,records.length);
    for(let index=start;index<end;index++){{
-    const record=records[index],factorsMatch=(!selectedCodes.human.length||selectedCodes.human.some(code=>record[8].includes(code)))&&(!selectedCodes.environmental.length||selectedCodes.environmental.some(code=>record[9].includes(code)))&&(!selectedCodes.vehicle.length||selectedCodes.vehicle.some(code=>record[10].includes(code)));
+    const record=records[index],factorsMatch=matchesFactorCodes('human',record[8])&&matchesFactorCodes('environmental',record[9])&&matchesFactorCodes('vehicle',record[10]);
     if(factorsMatch&&(!query||record[12].includes(query))&&(!issue.value||record[1]===issue.value)&&(!strength.value||record[4]===strength.value)&&(!analyst.value||record[6]===analyst.value)&&(!narrative.value||record[7]===narrative.value)&&(minValue===null||record[3]>=minValue)&&(maxValue===null||record[3]<=maxValue))matches.push(index);
    }}
    if(end<records.length){{requestAnimationFrame(()=>processBatch(end));return;}}

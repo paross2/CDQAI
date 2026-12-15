@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 import logging
 import json
@@ -43,7 +43,7 @@ class NarrativeAnomalyDetector:
                 analysis["review"] = {"status": "not_selected" if review.get("enabled", False) else "disabled"}
         if review.get("enabled", False):
             from cdqai.detectors.narrative_spans import sentence_sensitivity
-            limit = int(review.get("max_records", 20))
+            limit = int(review.get("max_records", 100))
             if not 1 <= limit <= 100:
                 raise ValueError("sentence_review.max_records must be between 1 and 100")
             threshold = float(self.config.raw.get("model_evidence", {}).get("narrative_percentile", 99))

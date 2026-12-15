@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from copy import deepcopy
 import hashlib
 import json
@@ -196,7 +196,7 @@ def test_fitted_detector_scores_late_signal_and_carries_coverage(tmp_path, monke
     evidence = build_model_evidence(scores, mgr.config)
     mgr.config.outputs_dir.mkdir(parents=True, exist_ok=True)
     write_dashboard(dataset, evidence, FindingEngine().run(evidence), mgr.config, logging.getLogger("synthetic"))
-    companion = next(mgr.config.outputs_dir.glob("dashboard_finding_details_*.js")).read_text(encoding="utf-8")
+    companion = next((mgr.config.outputs_dir / "dashboard_data").glob("dashboard_finding_details_*.js")).read_text(encoding="utf-8")
     payload = json.loads(
         companion.split("window.CDQAIAllFindingDetails[0] = ", 1)[1].strip().removesuffix(";")
     )["narratives"]
@@ -211,7 +211,7 @@ def test_model_export_preserves_duplicate_row_coverage(tmp_path, monkeypatch):
     dataset = SimpleNamespace(merged=pd.DataFrame({"MFN": ["FAKE", "FAKE"], "Narrative": ["First", "Second"]}))
     scores = pd.DataFrame({"MFN": ["FAKE", "FAKE"], "ModelEnsembleScore": [10, 20], "NarrativeAnalysis": ["first-coverage", "second-coverage"]})
     write_model_outputs(dataset, scores, mgr.config, logging.getLogger("synthetic"))
-    actual = pd.read_csv(mgr.config.outputs_dir / "model_scores.csv")
+    actual = pd.read_csv(mgr.config.evidence_path("model_scores.csv"))
     assert len(actual) == 2
     assert actual.NarrativePreview.tolist() == ["First", "Second"]
     assert actual.NarrativeAnalysis.tolist() == scores.NarrativeAnalysis.tolist()

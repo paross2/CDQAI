@@ -1,7 +1,7 @@
-CDQAI file version: 2.5.1
-CDQAI VERSION 2.5.1 INSTALLATION
+CDQAI file version: 2.5.2
+CDQAI VERSION 2.5.2 INSTALLATION
 
-1. Install Python 3.11 or later.
+1. Install Python 3.14 for this checkout. The package's supported minimum is declared in pyproject.toml.
 2. Open PowerShell in this folder.
 3. Create a virtual environment: python -m venv .venv
 4. Activate it: .\.venv\Scripts\Activate.ps1

@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # Release version preflight
 
 Run this checklist for every push to `main`; each such push is a release.

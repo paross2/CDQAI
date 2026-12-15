@@ -1,13 +1,15 @@
-# CDQAI file version: 2.5.1
-"""Grounded analyst breadcrumbs independent of an optional language model."""
+# CDQAI file version: 2.5.2
+"""Deterministic analyst review facts derived from recorded evidence."""
 from __future__ import annotations
 
 import math
 
+from cdqai.evidence.objects import Evidence
 
-def build_review_facts(finding) -> tuple[dict, ...]:
+
+def build_review_facts(evidence: tuple[Evidence, ...]) -> tuple[dict, ...]:
     facts = []
-    for index, item in enumerate(finding.evidence, 1):
+    for index, item in enumerate(evidence, 1):
         fields = [str(field) for field in item.supporting_fields]
         text = item.message
         percentile = item.supporting_values.get("percentile")
@@ -29,7 +31,7 @@ def build_review_facts(finding) -> tuple[dict, ...]:
                     text += (f" Recorded sentence-sensitivity excerpt: {excerpt!r}. "
                              "Removing its sentence reduced the fitted anomaly score; this does not establish why it is unusual or that it is wrong.")
         elif not item.source.startswith("MODEL_"):
-            # Include coded numeric values only. Never copy raw narrative text into the LLM packet.
+            # Include coded numeric values only; raw narrative text is not review-fact context.
             for field in fields:
                 value = item.supporting_values.get(field)
                 if isinstance(value, (int, float)) and math.isfinite(float(value)):

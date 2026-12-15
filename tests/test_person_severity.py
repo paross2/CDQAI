@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from copy import deepcopy
 import logging
 from types import SimpleNamespace
@@ -44,7 +44,11 @@ def test_discrepancy_policy(codes, kabco, conflict):
     crashes, persons = frames(codes, kabco)
     review = review_person_severity(crashes, persons, config())
     assert bool(review.iloc[0].SeverityDiscrepancy) == conflict
-    assert bool(severity_evidence(review)) == conflict
+    discrepancy_evidence = [
+        item for item in severity_evidence(review)
+        if item.category == "Crash/Person Severity Conflict"
+    ]
+    assert bool(discrepancy_evidence) == conflict
 
 
 def test_year_and_person_keys_prevent_false_comparisons():
@@ -55,7 +59,24 @@ def test_year_and_person_keys_prevent_false_comparisons():
     persons = pd.concat([persons, persons], ignore_index=True)
     review = review_person_severity(crashes, persons, config())
     assert review.iloc[0].SeverityReviewStatus == "Invalid person keys"
-    assert not severity_evidence(review)
+    evidence = severity_evidence(review)
+    assert any(item.category == "Invalid Person Record Keys" for item in evidence)
+    assert not any(item.category == "Crash/Person Severity Conflict" for item in evidence)
+
+
+def test_person_key_and_injury_code_findings_are_separate_and_count_only():
+    crashes, persons = frames(["01", "09", "bad", None])
+    persons.loc[0, "Unit Number"] = None
+    review = review_person_severity(crashes, persons, config())
+    row = review.iloc[0]
+    assert row.InvalidPersonKeyRowCount == 1
+    assert row.MissingPersonInjurySeverityCount == 1
+    assert row.UnmappedPersonInjurySeverityCount == 1
+    categories = {item.category for item in severity_evidence(review)}
+    assert "Invalid Person Record Keys" in categories
+    assert "Missing Person Injury Severity" in categories
+    assert "Unmapped Person Injury Severity Code" in categories
+    assert "Crash/Person Severity Conflict" not in categories
 
 
 def test_disabled_never_queries_and_enabled_projects_only_needed_fields(monkeypatch):

@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from copy import deepcopy
 import logging
 from types import SimpleNamespace

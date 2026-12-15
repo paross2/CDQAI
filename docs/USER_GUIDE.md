@@ -1,5 +1,5 @@
-<!-- CDQAI file version: 2.5.1 -->
-# CDQAI 2.5.1 User Guide
+<!-- CDQAI file version: 2.5.2 -->
+# CDQAI 2.5.2 User Guide
 
 ## Purpose
 
@@ -17,10 +17,28 @@ The rule layer identifies observable conditions:
 
 - missing narratives;
 - narratives below the configured minimum length;
-- null or blank configured required fields; and
-- potential injury conflicts between narrative language and coded values.
+- null or blank configured required fields;
+- potential injury conflicts between positive narrative language and configured coded no-injury values, with common local negations excluded;
+- explicit, non-negated phone-use or distraction language without matching human-factor codes, when factor review is enabled; exact phrases are shown for review and are not treated as proof of causation;
+- nonblank crash-severity values not represented in the configured severity mapping;
+- optional person-record checks for missing or duplicate unit/person keys and blank or currently unmapped injury-severity codes; and
+- person-versus-crash injury/fatality count comparisons only when matched person records, keys, severities, and both crash counts are complete;
+- crash-date validity and date/year consistency, plus optional weekday consistency when a verified code map is configured;
+- repeated crash identifiers in raw crash records, or conflicting rows sharing an identifier when only merged-cache data is available; and
+- additional configured code-domain checks, which remain inactive until verified valid-code lists are supplied.
 
 The sparse-narrative default is 40 characters. The required fields, candidate injury fields, and no-injury values are configurable. Rule evidence describes a condition that warrants review; it does not determine correctness.
+
+The optional person-severity review is disabled by default. Code `09` is kept
+unresolved, not classified as invalid. The optional contributing-factor rules
+check loaded factor values against the current project catalogs and flag code
+`99` (None Detected) coexisting with another code for the same factor group and
+year. An unmapped value may indicate a codebook or local-mapping update, not a
+proven data error. Person-count reconciliation assumes the matched person rows
+cover the crash; incomplete keys or unresolved injury codes suppress the
+comparison. Weekday codes are not interpreted unless their mapping is explicitly
+configured. Extra code domains must come from the applicable source codebook;
+CDQAI does not infer allowed values.
 
 ### Structured anomaly model
 
@@ -34,7 +52,7 @@ Narratives are transformed into semantic embeddings using `sentence-transformers
 
 ### Evidence thresholds
 
-Default Version 2.5.1 thresholds are:
+Default Version 2.5.2 thresholds are:
 
 - Structured Anomaly: 99.0th percentile
 - Narrative Anomaly: 99.0th percentile
@@ -47,9 +65,16 @@ The dashboard displays values from the active configuration used for the run. Is
 
 ### Finding synthesis
 
-Evidence is grouped by MFN. The deterministic Finding Engine assigns a finding type, selects a primary issue, computes priority, and assembles the existing evidence messages into an explanation. Version 2.5.1 does not use Llama or another large language model.
+Evidence is grouped by MFN. The deterministic Finding Engine assigns a finding type, selects a primary issue, computes priority, and assembles the existing evidence messages into an explanation. Recorded review facts add field-level context from the evidence.
 
 Records supported only by missing- or sparse-narrative evidence remain completeness findings. They enter the actionable queue only when another signal exists for the same MFN.
+
+### Narrative-Derived Classifications
+
+The dashboard includes a separate **Narrative-Derived Classifications** section
+for future field-level extraction results. The current release does not produce
+these extracted values. Narrative anomaly scores and optional scooter
+coding-review alerts remain findings and are not field-level classifications.
 
 ### Optional e-scooter narrative review
 
@@ -78,9 +103,10 @@ human review. There is no separate MFN-only export control.
 
 ### Contributing-factor review
 
-The dashboard can load the coded Human, Environmental, and Vehicle factor
-records for a local review run. This feature is disabled by default. To enable
-it, configure `factor_review` in the ignored local `config/config.yaml`:
+The dashboard and deterministic rules can load the coded Human, Environmental,
+and Vehicle factor records for a local review run. This feature is disabled by
+default. To enable it, configure `factor_review` in the ignored local
+`config/config.yaml`:
 
 - Set `enabled: true`.
 - For each category, provide one or more local `database.schema.table` entries
@@ -94,10 +120,11 @@ credentials, crash records, or training data in the repository.
 In **All Findings**, tabular coded-factor filters include only codes present in
 the configured factor tables; they do not inspect narrative text. Each category
 filter supports multiple selected codes.
-Selections within a category match any selected code; active filters across
-categories are combined (all selected categories must match). Record details
-show the coded factor codes and descriptions. Code 97 is **Other** and code 99
-is **None Detected**.
+Within each category, selections match any selected code by default (**Any
+(OR)**). Switch to **All (AND)** in that category to require every selected
+code. Active filters across categories are combined with AND, regardless of
+each category's mode. Record details show the coded factor codes and
+descriptions. Code 97 is **Other** and code 99 is **None Detected**.
 
 **Narrative-derived factors** are shown in a separate placeholder section; no
 narrative-derived factor detector is implemented, and those factors do not
@@ -106,7 +133,13 @@ as unavailable, not interpreted as “None Detected.”
 
 ## Priority Levels
 
-The Finding Engine combines substantive severity/confidence contributions and source-diversity bonuses. Derived ensemble summaries and narrative completeness do not inflate base-signal agreement. Narrative priority uses crash-severity weights; see ANALYST_GUIDANCE.md for the provisional policy.
+The Finding Engine combines substantive severity/confidence contributions and
+source-family diversity bonuses. Individual deterministic rule IDs remain
+visible, but all deterministic checks share one source family, so multiple rule
+matches alone do not count as independent corroboration. Derived ensemble
+summaries and narrative completeness do not inflate base-signal agreement.
+Narrative priority uses crash-severity weights; see
+[ANALYST_GUIDANCE.md](ANALYST_GUIDANCE.md) for the provisional policy.
 
 - **Critical:** priority score of 13 or higher.
 - **High:** 10 to less than 13.
@@ -117,12 +150,17 @@ A higher priority means stronger or more diverse evidence, not a greater proven 
 
 ## Output Files
 
-The `Run_CDQAI.bat` launcher places each complete live run in a new folder
-under `outputs` named `test_run_live_MM__DD_YYYY_H-MM` using local time. It
-keeps that run's generated reports and log together and does not delete or
-overwrite prior runs. If a folder for the same minute already exists, the
-launcher stops rather than replacing it; start the next run after the clock
-advances to a new minute.
+The `Run_CDQAI.bat` launcher places each live run in a new folder under
+`outputs` named `CDQAI_TestRun-MM-DD-YYYY_HHMMAM` (or `...PM`) using local time;
+for example, `CDQAI_TestRun-11-17-2026_1050AM`. On each run, existing folders
+using this or the legacy `test_run_live_*` naming are moved into
+`outputs/older runs`; they are preserved and are not overwritten. If a folder
+for the same minute already exists, the launcher stops rather than replacing
+it; start the next run after the clock advances to a new minute.
+
+The current run folder keeps `dashboard.html` at its root. CSV and other report
+exports are in `evidence`, dashboard index/detail JavaScript files are in
+`dashboard_data`, and the run log is in `logs`.
 
 Before a run, the launcher checks imports for packages declared in
 `requirements.txt` and uses the selected Python interpreter's `pip` to install

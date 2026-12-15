@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # CDQAI 2.4.0 - Local E-Scooter Narrative Review
 
 ## Highlights

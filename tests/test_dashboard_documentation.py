@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from copy import deepcopy
 
 from cdqai.core.config import CDQAIConfig, load_config
@@ -34,6 +34,7 @@ def test_dashboard_documentation_discloses_deterministic_synthesis():
     explanation = build_how_cdqai_works_html(load_config())
 
     assert "deterministic Finding Engine" in explanation
-    assert "does not use Llama or another large language model" in explanation
-    assert "Uses Llama" not in explanation
-    assert "LLM performs synthesis" not in explanation
+    assert "Recorded triggers, fields worth checking, and priority rationales" in explanation
+    assert "Unmapped crash severity" in explanation
+    assert "unmapped factor codes are reported" in explanation
+    assert "multiple rules alone do not increase source diversity" in explanation

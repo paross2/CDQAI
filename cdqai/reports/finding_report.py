@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 import logging
 import pandas as pd
@@ -106,14 +106,14 @@ def write_finding_outputs(findings: list[Finding], dataset: CrashDataset, config
     actionable_ids = {x.mfn for x in findings if x.actionable}
     actionable = df[df["MFN"].isin(actionable_ids)].copy() if not df.empty else df.copy()
     top = actionable.head(int(outputs.get("top_findings_rows", 100)))
-    df.to_csv(config.outputs_dir / outputs.get("findings_file", "findings.csv"), index=False)
-    actionable.to_csv(config.outputs_dir / outputs.get("actionable_findings_file", "actionable_findings.csv"), index=False)
-    top.to_csv(config.outputs_dir / outputs.get("top_findings_file", "top_findings.csv"), index=False)
+    df.to_csv(config.evidence_path(outputs.get("findings_file", "findings.csv")), index=False)
+    actionable.to_csv(config.evidence_path(outputs.get("actionable_findings_file", "actionable_findings.csv")), index=False)
+    top.to_csv(config.evidence_path(outputs.get("top_findings_file", "top_findings.csv")), index=False)
     if df.empty:
         summary = pd.DataFrame(columns=["FindingType", "PriorityLevel", "FindingCount"])
     else:
         summary = df.groupby(["FindingType", "PriorityLevel"], dropna=False).size().reset_index(name="FindingCount")
-    summary.to_csv(config.outputs_dir / outputs.get("findings_summary_file", "findings_summary.csv"), index=False)
+    summary.to_csv(config.evidence_path(outputs.get("findings_summary_file", "findings_summary.csv")), index=False)
     if "CrashYear" in actionable.columns and not actionable.empty:
         annual = actionable.groupby("CrashYear").agg(
             ActionableFindings=("MFN", "count"),
@@ -125,5 +125,5 @@ def write_finding_outputs(findings: list[Finding], dataset: CrashDataset, config
         ).reset_index()
     else:
         annual = pd.DataFrame(columns=["CrashYear","ActionableFindings","HighPriorityFindings","CriticalPriorityFindings","ConsistencyFindings","AnomalyFindings","MultiSignalFindings"])
-    annual.to_csv(config.outputs_dir / outputs.get("annual_findings_file", "annual_findings.csv"), index=False)
+    annual.to_csv(config.evidence_path(outputs.get("annual_findings_file", "annual_findings.csv")), index=False)
     logger.info("Finding outputs written: %s total; %s actionable.", len(df), len(actionable))

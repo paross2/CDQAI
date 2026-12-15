@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import pandas as pd
@@ -43,6 +43,7 @@ class MissingNarrativeRule(BaseRule):
                 source=self.rule_id,
                 supporting_fields=[narrative],
                 supporting_values={narrative: ""},
+                source_family="Rule",
             )
             for _, row in missing.iterrows()
         ]
@@ -82,6 +83,7 @@ class SparseNarrativeRule(BaseRule):
                 source=self.rule_id,
                 supporting_fields=[narrative],
                 supporting_values={narrative: str(row[narrative])[:200]},
+                source_family="Rule",
             )
             for _, row in sparse.iterrows()
         ]

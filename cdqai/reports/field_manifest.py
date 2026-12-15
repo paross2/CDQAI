@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 from __future__ import annotations
 
 import pandas as pd
@@ -23,7 +23,7 @@ def write_field_manifest(dataset, config, logger):
             "MissingPercent": round(float(df[column].isna().mean() * 100), 3),
             "UniqueValues": int(df[column].nunique(dropna=True)),
         })
-    path = config.outputs_dir / config.raw.get("outputs", {}).get("field_manifest_file", "analysis_field_manifest.csv")
+    path = config.evidence_path(config.raw.get("outputs", {}).get("field_manifest_file", "analysis_field_manifest.csv"))
     pd.DataFrame(rows).to_csv(path, index=False)
     logger.info("Field manifest written: %s", path)
     return path

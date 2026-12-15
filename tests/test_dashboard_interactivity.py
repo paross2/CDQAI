@@ -1,4 +1,4 @@
-# CDQAI file version: 2.5.1
+# CDQAI file version: 2.5.2
 import json
 import logging
 
@@ -44,6 +44,9 @@ def test_all_findings_table_includes_filters_and_unique_table_id():
     assert 'class="factor-filter-label factor-filter-human"' in rendered
     assert 'class="factor-filter-label factor-filter-environmental"' in rendered
     assert 'class="factor-filter-label factor-filter-vehicle"' in rendered
+    assert rendered.count('class="factor-match-all"') == 3
+    assert 'Any (OR)' in rendered
+    assert 'All (AND)' in rendered
     assert 'background:#1d4ed8;border-color:#1d4ed8;color:white' in rendered
     assert 'background:#15803d;border-color:#15803d;color:white' in rendered
     assert 'background:#6b21a8;border-color:#6b21a8;color:white' in rendered
@@ -96,6 +99,7 @@ def test_factor_codes_are_rendered_and_bound_to_crash_year():
     assert "None Detected" in rendered
     assert 'type="checkbox" class="factor-option" value="02"' in rendered
     assert 'type="checkbox" class="factor-option" value="04"' in rendered
+    assert 'class="factor-match-all" disabled' not in rendered
     assert 'type="checkbox" class="factor-option" value="01"' not in rendered
     assert 'width:18px;min-width:18px;height:18px;padding:0' in rendered
     assert 'disabled' not in rendered
@@ -130,9 +134,11 @@ def test_paginated_all_findings_keeps_details_out_of_initial_table(tmp_path):
     index = json.loads(index_text.removeprefix("window.CDQAIAllFindings = ").strip().removesuffix(";"))
     assert index["pageSize"] == 100
     assert len(index["records"]) == 101
+    assert index["detailPrefix"] == "dashboard_data/dashboard_finding_details_"
     assert "Synthetic narrative" not in index_text
-    chunks = sorted(tmp_path.glob("dashboard_finding_details_*.js"))
+    chunks = sorted((tmp_path / "dashboard_data").glob("dashboard_finding_details_*.js"))
     assert len(chunks) == 1
+    assert index_name == "dashboard_data/dashboard_findings_index.js"
     chunk_text = chunks[0].read_text(encoding="utf-8")
     chunk = json.loads(chunk_text.split("] = ", 1)[1].strip().removesuffix(";"))
     assert "Synthetic narrative 100" in chunk["narratives"]["100"]["narrativeFull"]

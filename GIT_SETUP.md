@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.5.1 -->
+<!-- CDQAI file version: 2.5.2 -->
 # Publishing local CDQAI changes
 
 Complete [the release preflight checklist](docs/RELEASE_PREFLIGHT.md) before publishing.
@@ -47,7 +47,7 @@ Before committing, from that checkout:
 git status --short
 git diff --stat
 git diff
-git check-ignore config/config.yaml .venv outputs/dashboard.html outputs/dashboard_findings_index.js cache/merged_crash_dataset.parquet
+git check-ignore config/config.yaml .venv outputs/CDQAI_TestRun-example/dashboard.html outputs/CDQAI_TestRun-example/dashboard_data/dashboard_findings_index.js cache/merged_crash_dataset.parquet
 git ls-files config/config.yaml .env .venv cache logs outputs
 ```
 
