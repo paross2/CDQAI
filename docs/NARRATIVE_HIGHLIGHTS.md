@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.6.1 -->
+<!-- CDQAI file version: 2.6.2 -->
 # Narrative highlights in CDQAI
 
 Expand a dashboard finding to see the complete narrative with yellow segments.

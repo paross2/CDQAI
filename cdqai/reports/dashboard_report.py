@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 from __future__ import annotations
 
 import html
@@ -7,6 +7,7 @@ import logging
 from datetime import datetime
 import re
 import hashlib
+import uuid
 
 import pandas as pd
 
@@ -17,13 +18,107 @@ from cdqai.evidence.engine import EvidenceCollection
 from cdqai.findings.finding import Finding
 from cdqai.findings.severity_context import GROUPS, priority_settings
 from cdqai.kentucky.factor_codes import FACTOR_CATALOGS, factor_description, normalize_factor_code
-from cdqai.reports.review_selection import REVIEW_CONTROLS, REVIEW_SCRIPT
+from cdqai.reports.review_selection import (
+    REVIEW_CONTROLS,
+    REVIEWER_CONTROLS,
+    REVIEWER_SCRIPT,
+    REVIEWER_STYLES,
+    REVIEW_SCRIPT,
+)
 from cdqai.rules.narrative_factors import (
     DIRECT_NARRATIVE_FACTORS,
     DirectNarrativeFactor,
     NARRATIVE_CONFLICT_FILTER_TYPES,
 )
 from cdqai.reports.finding_report import _year_map
+
+
+DASHBOARD_LOADING_STYLES = """
+.dashboard-loading-status{display:grid;grid-template-columns:1fr;justify-items:center;gap:4px;margin:18px 0;padding:clamp(14px,2vw,20px);overflow:hidden;border:1px solid #264d69;border-radius:12px;background:linear-gradient(120deg,#0b1c2d,#123653 62%,#0d4b59);box-shadow:0 12px 30px #102a4330;color:#e8f4ff;text-align:center}
+.dashboard-loading-status[hidden]{display:none}
+.dashboard-loading-copy{position:relative;z-index:1}
+.dashboard-loading-copy h2{margin:0;color:#fff;font-size:clamp(1.45rem,3vw,2.05rem);line-height:1.15}
+.dashboard-loading-detail{position:absolute!important;width:1px;height:1px;padding:0!important;margin:-1px!important;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.dashboard-loading-art{display:block;width:100%;max-width:560px;max-height:125px;margin:0 auto;overflow:visible}
+.loading-map-outline{fill:#143a50;stroke:#38a3a0;stroke-width:2;opacity:.72}
+.loading-flow-line{fill:none;stroke:#78d5ce;stroke-width:1.5;stroke-dasharray:4 7;opacity:.52}
+.loading-source-label{fill:#b5d1df;font:700 10px Segoe UI,Arial,sans-serif;letter-spacing:1.4px}
+.loading-text-line{fill:#a8c6d5;opacity:.7}
+.loading-structured-cell{fill:#2c8290;stroke:#75d8cf;stroke-width:1;opacity:.85}
+.loading-road-edge{fill:none;stroke:#7191a1;stroke-width:48;stroke-linecap:round;opacity:.75}
+.loading-road{fill:none;stroke:#172a38;stroke-width:42;stroke-linecap:round}
+.loading-road-mark{fill:none;stroke:#f4d58b;stroke-width:2;stroke-dasharray:13 16;stroke-linecap:round;animation:loading-road-flow 1.15s linear infinite}
+.loading-vehicle{transform-box:view-box;animation:loading-vehicle-travel 9s linear infinite}
+.loading-vehicle-two{animation-delay:-4.6s}
+.loading-vehicle-body{fill:#64d5cb;stroke:#d9fff6;stroke-width:1}
+.loading-vehicle-window{fill:#173a51}
+.loading-data-dot{fill:#a7fff0;filter:drop-shadow(0 0 4px #80ffe8);transform-box:view-box;animation:loading-data-travel 4.4s linear infinite}
+.loading-data-dot-two{animation-delay:-2.2s;fill:#ffd166}
+.loading-road-dot{fill:#d7fbff;filter:drop-shadow(0 0 4px #81e9df);transform-box:view-box;animation:loading-road-travel 6s linear infinite}
+.loading-road-dot-two{animation-delay:-3s;fill:#ffd166}
+.loading-anomaly-ring{fill:none;stroke:#ffc857;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:loading-anomaly-pulse 2.8s ease-out infinite}
+.loading-anomaly-core{fill:#ffc857;filter:drop-shadow(0 0 5px #ffb938)}
+.loading-scan-beam{fill:url(#loading-scan-gradient);transform-box:view-box;animation:loading-scan-sweep 5.2s ease-in-out infinite}
+@keyframes loading-road-flow{to{stroke-dashoffset:-29}}
+@keyframes loading-vehicle-travel{from{transform:translateX(-8%)}to{transform:translateX(108%)}}
+@keyframes loading-data-travel{from{transform:translateX(4%)}to{transform:translateX(77%)}}
+@keyframes loading-road-travel{from{transform:translateX(0)}to{transform:translateX(92%)}}
+@keyframes loading-scan-sweep{0%,12%{transform:translateX(-15%);opacity:0}25%,72%{opacity:.72}90%,100%{transform:translateX(920%);opacity:0}}
+@keyframes loading-anomaly-pulse{0%,58%,100%{transform:scale(.7);opacity:.28}72%{transform:scale(1.6);opacity:.9}85%{transform:scale(1);opacity:.5}}
+@media(max-width:720px){.dashboard-loading-art{max-height:105px}}
+@media(prefers-reduced-motion:reduce){.dashboard-loading-status *{animation:none!important;transition:none!important}}
+"""
+
+DASHBOARD_LOADING_MARKUP = '''<section id="dashboard-loading-status" class="dashboard-loading-status" role="status" aria-live="polite" aria-atomic="true">
+<div class="dashboard-loading-copy">
+<h2>Loading Findings</h2>
+<p id="dashboard-loading-detail" class="dashboard-loading-detail">Loading the findings.</p>
+</div>
+<svg class="dashboard-loading-art" viewBox="0 0 840 190" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="loading-scan-gradient" x1="0" x2="1">
+<stop offset="0" stop-color="#6fffe0" stop-opacity="0"/>
+<stop offset=".5" stop-color="#6fffe0" stop-opacity=".2"/>
+<stop offset="1" stop-color="#6fffe0" stop-opacity="0"/>
+</linearGradient>
+<filter id="loading-glow" x="-80%" y="-80%" width="260%" height="260%">
+<feGaussianBlur stdDeviation="3" result="blur"/>
+<feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<path class="loading-map-outline" d="M63 36 119 27 169 34 220 29 269 39 322 34 369 44 418 40 463 51 512 49 555 63 601 66 636 79 665 76 688 88 679 101 650 104 627 116 598 115 577 129 543 125 518 140 481 136 456 151 423 143 396 155 366 144 337 150 309 136 280 137 253 122 222 120 195 104 166 100 142 84 114 77 91 61Z"/>
+<text class="loading-source-label" x="125" y="58">NARRATIVE</text>
+<text class="loading-source-label" x="566" y="58">STRUCTURED CODES</text>
+<rect class="loading-text-line" x="125" y="68" width="116" height="4" rx="2"/>
+<rect class="loading-text-line" x="125" y="78" width="82" height="4" rx="2"/>
+<rect class="loading-text-line" x="125" y="88" width="101" height="4" rx="2"/>
+<rect class="loading-structured-cell" x="566" y="67" width="24" height="20" rx="3"/>
+<rect class="loading-structured-cell" x="597" y="67" width="24" height="20" rx="3"/>
+<rect class="loading-structured-cell" x="628" y="67" width="24" height="20" rx="3"/>
+<path class="loading-flow-line" d="M245 78 C340 42 462 42 564 78"/>
+<path class="loading-flow-line" d="M229 88 C347 117 458 117 566 84"/>
+<circle class="loading-data-dot" cx="251" cy="76" r="3.5"/>
+<circle class="loading-data-dot loading-data-dot-two" cx="251" cy="91" r="3"/>
+<path class="loading-road-edge" d="M24 128 C185 119 296 137 426 128 S676 117 816 128"/>
+<path class="loading-road" d="M24 128 C185 119 296 137 426 128 S676 117 816 128"/>
+<path class="loading-road-mark" d="M24 128 C185 119 296 137 426 128 S676 117 816 128"/>
+<g class="loading-vehicle">
+<rect class="loading-vehicle-body" x="88" y="111" width="35" height="13" rx="5"/>
+<path class="loading-vehicle-window" d="M96 112h12l5 5H94Z"/>
+<circle cx="97" cy="125" r="2.5" fill="#122536"/><circle cx="115" cy="125" r="2.5" fill="#122536"/>
+</g>
+<g class="loading-vehicle loading-vehicle-two">
+<rect class="loading-vehicle-body" x="155" y="129" width="35" height="13" rx="5" style="fill:#f4b860"/>
+<path class="loading-vehicle-window" d="M163 130h12l5 5h-19Z"/>
+<circle cx="164" cy="143" r="2.5" fill="#122536"/><circle cx="182" cy="143" r="2.5" fill="#122536"/>
+</g>
+<circle class="loading-road-dot" cx="45" cy="127" r="2.5"/>
+<circle class="loading-road-dot loading-road-dot-two" cx="45" cy="131" r="2"/>
+<circle class="loading-anomaly-ring" cx="704" cy="109" r="9"/>
+<circle class="loading-anomaly-core" cx="704" cy="109" r="3.5"/>
+<rect class="loading-scan-beam" x="0" y="20" width="96" height="145"/>
+</svg>
+</section>'''
 
 
 def _table(df: pd.DataFrame) -> str:
@@ -418,7 +513,7 @@ def _findings_table(
             else ""
         )
         flag = (f'<label class="review-flag"><input type="checkbox" class="flag-review" '
-                f'data-mfn="{html.escape(_canonical_mfn(mfn))}" aria-label="Flag crash {html.escape(mfn)} for review"> Flag for review</label>')
+                f'data-mfn="{html.escape(_canonical_mfn(mfn))}" aria-label="Add crash {html.escape(mfn)} to PDF"> Add to PDF</label>')
         summary = (f'<tr class="finding-summary" data-narrative-status="{narrative_status}" data-primary-issue="{issue}" data-categories="{categories}" data-confidence="{confidence:.1f}" data-evidence-strength="{strength}" data-analyst-priority="{analyst_priority}"{finding_index} {factor_attributes}><td><button class="expand-button" type="button" aria-expanded="false" aria-controls="{detail_id}" data-mfn="{html.escape(mfn)}"{finding_index}>+</button></td>'
                    f'<td>{html.escape(mfn)}</td><td>{issue}</td><td><span class="priority priority-{priority.lower()}">{priority}</span></td>'
                    f'<td data-sort-value="{confidence:.1f}">{confidence:.1f}</td><td>{strength}</td><td data-sort-value="{count}">{count}</td><td>{analyst_priority}</td></tr>')
@@ -891,9 +986,11 @@ def write_dashboard(dataset: CrashDataset, evidence: EvidenceCollection, finding
 <div class="detail-wide"><h3>AI-Assisted Development</h3><p>{html.escape(AI_ATTRIBUTION)}</p></div><div class="detail-wide"><h3>Funding</h3><p>{html.escape(FUNDING_ACKNOWLEDGMENT)}</p></div><div><h3>Licensing</h3><p>Software: {html.escape(SOFTWARE_LICENSE)}<br>Documentation: {html.escape(DOCUMENTATION_LICENSE)}</p></div><div class="detail-wide"><h3>Disclaimer</h3><p>{html.escape(DISCLAIMER)}</p></div></div></div>'''
 
     document = f'''<!doctype html><html><head><meta charset="utf-8"><title>CDQAI {config.version}</title>
-<style>*{{box-sizing:border-box}}html,body{{max-width:100%;overflow-x:hidden}}body{{font-family:Segoe UI,Arial,sans-serif;margin:0;background:#f4f6f8;color:#17202a;line-height:1.5}}header{{background:#17365d;color:white;padding:clamp(24px,4vw,48px) 4vw}}main{{width:94%;max-width:1800px;margin:auto;padding:clamp(16px,2.5vw,36px) 0}}.cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}}.card,section,.accordion{{min-width:0;background:white;border-radius:10px;padding:clamp(16px,2vw,24px);box-shadow:0 1px 5px #ccd2d8}}.card strong{{display:block;font-size:30px}}.card span{{color:#4d5966}}section{{margin-top:22px}}section h3{{margin-top:28px;color:#17365d}}.table-container{{width:100%;max-width:100%;overflow-x:auto;border:1px solid #d8dee5;border-radius:8px}}table.data{{border-collapse:collapse;width:100%;font-size:13px}}.data th,.data td{{border-bottom:1px solid #ddd;padding:9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}}.data th{{background:#e9eef4;position:sticky;top:0;z-index:2;white-space:nowrap;cursor:pointer}}.findings-table{{min-width:980px}}.accordion{{min-width:0;background:white;border-radius:10px;box-shadow:0 1px 5px #ccd2d8}}.accordion>summary{{list-style:none;cursor:pointer;padding:clamp(16px,2vw,24px);font-size:1.5rem;font-weight:700;color:#17365d;display:flex;align-items:center;justify-content:space-between}}.accordion>summary::-webkit-details-marker{{display:none}}.accordion>summary::after{{content:"+";font-size:1.6rem}}.accordion[open]>summary::after{{content:"−"}}.accordion-content{{padding:0 clamp(16px,2vw,24px) clamp(16px,2vw,24px)}}.finding-filters{{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;margin:0 0 14px;padding:14px;background:#f5f8fb;border:1px solid #d8dee5;border-radius:8px}}.finding-filters label{{display:flex;flex-direction:column;font-size:12px;font-weight:600;color:#34495e;gap:4px}}.finding-filters input,.finding-filters select{{width:100%;padding:8px;border:1px solid #aeb9c4;border-radius:5px;background:white}}.clear-filters{{padding:9px 14px;border:1px solid #7890aa;border-radius:5px;background:white;cursor:pointer}}.filter-count{{font-weight:600;color:#4d5966;align-self:center}}.pagination-controls{{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 10px}}.pagination-controls .page-status{{font-weight:600;color:#4d5966}}.pagination-controls button,.pagination-controls select{{padding:8px 12px;border:1px solid #7890aa;border-radius:5px;background:white}}.pagination-controls label{{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}}.pagination-controls button:disabled{{opacity:.55;cursor:not-allowed}}.expand-button{{width:28px;height:28px;border:1px solid #7890aa;background:white;border-radius:5px;font-size:18px;cursor:pointer}}.finding-detail td{{background:#f5f8fb;padding:16px}}.detail-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px}}.detail-wide{{grid-column:1/-1}}.detail-grid h4{{margin:0 0 4px;color:#17365d}}.detail-grid p{{margin:0}}.priority{{display:inline-block;padding:3px 8px;border-radius:999px;font-weight:600}}.priority-critical{{background:#fde7e7;color:#8a1c1c}}.priority-high{{background:#fff0d9;color:#744600}}.priority-medium{{background:#e8f0fb;color:#244d7d}}.priority-low{{background:#edf1f4;color:#43515e}}.note{{border-left:5px solid #17365d;padding:12px;background:#eef4fa}}.formula{{border-left:4px solid #66788a;background:#f6f8fa;padding:10px 12px;overflow-wrap:anywhere}}.narrative-evidence{{position:relative;white-space:pre-wrap;background:#fff;border:1px solid #d8dee5;border-radius:7px;padding:14px;max-height:300px;overflow:auto}}mark{{background:#ffeb3b;color:#17202a;padding:1px 2px;border-radius:2px}}.attribution-note{{margin-top:8px!important;font-size:12px;color:#596673}}.evidence-label{{display:inline-block;margin-bottom:8px;padding:4px 8px;border-radius:999px;background:#e8f0fb;color:#244d7d;font-weight:700;font-size:12px}}.review-instruction{{margin-top:10px!important;padding:10px 12px;background:#eef4fa;border-left:4px solid #17365d}}.missing-narrative{{padding:12px;background:#fff3cd;border-left:4px solid #9a6700}}.loading-note{{color:#596673;font-style:italic}}footer{{padding:30px 4vw;background:#17365d;color:white;margin-top:30px}}code{{background:#eef1f4;padding:2px 5px}}@media(max-width:720px){{.detail-grid{{grid-template-columns:1fr}}.detail-wide{{grid-column:auto}}}}@media print{{.table-container{{overflow:visible}}.finding-detail[hidden]{{display:table-row}}}}</style></head><body>
+<style>{DASHBOARD_LOADING_STYLES}</style>
+<style>*{{box-sizing:border-box}}html,body{{max-width:100%;overflow-x:hidden}}body{{font-family:Segoe UI,Arial,sans-serif;margin:0;background:#f4f6f8;color:#17202a;line-height:1.5}}header{{background:#17365d;color:white;padding:clamp(24px,4vw,48px) 4vw}}main{{width:94%;max-width:1800px;margin:auto;padding:clamp(16px,2.5vw,36px) 0}}.cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}}.card,section,.accordion{{min-width:0;background:white;border-radius:10px;padding:clamp(16px,2vw,24px);box-shadow:0 1px 5px #ccd2d8}}.card strong{{display:block;font-size:30px}}.card span{{color:#4d5966}}section{{margin-top:22px}}section h3{{margin-top:28px;color:#17365d}}.table-container{{width:100%;max-width:100%;overflow-x:auto;border:1px solid #d8dee5;border-radius:8px}}table.data{{border-collapse:collapse;width:100%;font-size:13px}}.data th,.data td{{border-bottom:1px solid #ddd;padding:9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}}.data th{{background:#e9eef4;position:sticky;top:0;z-index:2;white-space:nowrap;cursor:pointer}}.findings-table{{min-width:980px}}.accordion{{min-width:0;background:white;border-radius:10px;box-shadow:0 1px 5px #ccd2d8}}.accordion>summary{{list-style:none;cursor:pointer;padding:clamp(16px,2vw,24px);font-size:1.5rem;font-weight:700;color:#17365d;display:flex;align-items:center;justify-content:space-between}}.accordion>summary::-webkit-details-marker{{display:none}}.accordion>summary::after{{content:"+";font-size:1.6rem}}.accordion[open]>summary::after{{content:"−"}}.accordion-content{{padding:0 clamp(16px,2vw,24px) clamp(16px,2vw,24px)}}.finding-filters{{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;margin:0 0 14px;padding:14px;background:#f5f8fb;border:1px solid #d8dee5;border-radius:8px}}.finding-filters label{{display:flex;flex-direction:column;font-size:12px;font-weight:600;color:#34495e;gap:4px}}.finding-filters input,.finding-filters select{{width:100%;padding:8px;border:1px solid #aeb9c4;border-radius:5px;background:white}}.clear-filters{{padding:9px 14px;border:1px solid #7890aa;border-radius:5px;background:white;cursor:pointer}}.filter-count{{font-weight:600;color:#4d5966;align-self:center}}.pagination-controls{{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 10px}}.pagination-controls .page-status{{font-weight:600;color:#4d5966}}.pagination-controls button,.pagination-controls select{{padding:8px 12px;border:1px solid #7890aa;border-radius:5px;background:white}}.pagination-controls label{{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}}.pagination-controls button:disabled{{opacity:.55;cursor:not-allowed}}.expand-button{{width:28px;height:28px;border:1px solid #7890aa;background:white;border-radius:5px;font-size:18px;cursor:pointer}}.finding-detail td{{background:#f5f8fb;padding:16px}}.detail-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px}}.detail-wide{{grid-column:1/-1}}.detail-grid h4{{margin:0 0 4px;color:#17365d}}.detail-grid p{{margin:0}}.priority{{display:inline-block;padding:3px 8px;border-radius:999px;font-weight:600}}.priority-critical{{background:#fde7e7;color:#8a1c1c}}.priority-high{{background:#fff0d9;color:#744600}}.priority-medium{{background:#e8f0fb;color:#244d7d}}.priority-low{{background:#edf1f4;color:#43515e}}.note{{border-left:5px solid #17365d;padding:12px;background:#eef4fa}}.dashboard-navigation{{margin:12px 0}}.dashboard-navigation a{{display:inline-block;padding:8px 12px;border-radius:5px;background:#1d4ed8;color:white;text-decoration:none;font-weight:600}}.formula{{border-left:4px solid #66788a;background:#f6f8fa;padding:10px 12px;overflow-wrap:anywhere}}.narrative-evidence{{position:relative;white-space:pre-wrap;background:#fff;border:1px solid #d8dee5;border-radius:7px;padding:14px;max-height:300px;overflow:auto}}mark{{background:#ffeb3b;color:#17202a;padding:1px 2px;border-radius:2px}}.attribution-note{{margin-top:8px!important;font-size:12px;color:#596673}}.evidence-label{{display:inline-block;margin-bottom:8px;padding:4px 8px;border-radius:999px;background:#e8f0fb;color:#244d7d;font-weight:700;font-size:12px}}.review-instruction{{margin-top:10px!important;padding:10px 12px;background:#eef4fa;border-left:4px solid #17365d}}.missing-narrative{{padding:12px;background:#fff3cd;border-left:4px solid #9a6700}}.loading-note{{color:#596673;font-style:italic}}footer{{padding:30px 4vw;background:#17365d;color:white;margin-top:30px}}code{{background:#eef1f4;padding:2px 5px}}@media(max-width:720px){{.detail-grid{{grid-template-columns:1fr}}.detail-wide{{grid-column:auto}}}}@media print{{.table-container{{overflow:visible}}.finding-detail[hidden]{{display:table-row}}}}</style></head><body>
 <header><h1>Crash Data Quality Artificial Intelligence (CDQAI)</h1><h2>Evidence and Review Dashboard — Version {html.escape(config.version)}</h2><p>CDQAI combines deterministic rules and machine-learning anomaly detection to prioritize Kentucky crash records for human review.</p></header>
 <main><div class="note"><strong>Interpretation:</strong> CDQAI reports observable evidence and statistical unusualness. A finding is not a determination that a record is wrong. Analysts must review the underlying record and applicable business rules.</div>
+{DASHBOARD_LOADING_MARKUP}
 <section><h2>About This Run</h2><div class="cards">{cards}</div></section>
 <details class="accordion"><summary>How CDQAI Works</summary><div class="accordion-content">{explanation}</div></details>
 <details class="accordion"><summary>Deterministic Narrative/Structured Data Reference</summary><div class="accordion-content">{build_deterministic_phrase_reference_html(config)}</div></details>
@@ -903,6 +1000,23 @@ def write_dashboard(dataset: CrashDataset, evidence: EvidenceCollection, finding
 <details class="accordion"><summary>Narrative-Derived Classifications</summary><div class="accordion-content"><div class="note"><strong>No field-level narrative classifications are available in this run.</strong><p>CDQAI does not yet produce extracted field values from narratives. Narrative anomaly scores and scooter coding-review alerts remain in All Findings; they are different kinds of output.</p></div></div></details>
 <section><h2>Important Limitations</h2><p>Crash data alone cannot fully measure accessibility, timeliness, or integration across systems. Model percentiles describe relative unusualness within the analyzed dataset, not probability of error. Missing and sparse narratives are reported as completeness evidence and are excluded from the actionable queue unless another signal exists.</p></section></main>
 <footer><strong>Crash Data Quality Artificial Intelligence (CDQAI)</strong><br>Version {html.escape(config.version)} · Kentucky Transportation Center · University of Kentucky<br>Generated: {generated}</footer><script src="{html.escape(str(finding_index_name))}"></script><script>
+const dashboardLoadingStatus=document.getElementById('dashboard-loading-status');
+const dashboardLoadingMessage=document.getElementById('dashboard-loading-detail');
+const activeDashboardLoaders=new Map();
+let nextDashboardLoaderId=0;
+function beginDashboardLoading(message){{
+ const token=++nextDashboardLoaderId;
+ activeDashboardLoaders.set(token,message);
+ dashboardLoadingMessage.textContent=message;
+ dashboardLoadingStatus.hidden=false;
+ return token;
+}}
+function endDashboardLoading(token){{
+ activeDashboardLoaders.delete(token);
+ const messages=[...activeDashboardLoaders.values()];
+ if(messages.length)dashboardLoadingMessage.textContent=messages[messages.length-1];
+ else dashboardLoadingStatus.hidden=true;
+}}
 function findingGroups(table){{const groups=[],rows=table.tBodies[0].rows;for(let index=0;index<rows.length;index++){{const row=rows[index];if(row.classList.contains('finding-summary'))groups.push([row,row.nextElementSibling]);}}return groups;}}
 function escapeHtml(value){{return String(value??'').replace(/[&<>"']/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c]));}}
 window.CDQAINarratives=window.CDQAINarratives||{{}};
@@ -941,7 +1055,7 @@ function renderPagedFinding(index){{
  const factors=record.slice(8,11).map(value=>escapeHtml(JSON.stringify(value)));
  const conflicts=escapeHtml(JSON.stringify(record[14]||[]));
  const conflictTypes=escapeHtml(JSON.stringify(record[15]||[]));
- return `<tr class="finding-summary" data-finding-index="${{index}}" data-narrative-status="${{escapeHtml(record[7])}}" data-primary-issue="${{escapeHtml(record[1])}}" data-categories="${{escapeHtml(record[11])}}" data-confidence="${{Number(record[3]).toFixed(1)}}" data-evidence-strength="${{escapeHtml(record[4])}}" data-analyst-priority="${{escapeHtml(record[6])}}" data-human-factors="${{factors[0]}}" data-environmental-factors="${{factors[1]}}" data-vehicle-factors="${{factors[2]}}" data-narrative-tabular-conflicts="${{conflicts}}" data-narrative-tabular-conflict-types="${{conflictTypes}}"><td><button class="expand-button" type="button" aria-expanded="false" aria-controls="${{detailId}}" data-mfn="${{escapeHtml(record[0])}}" data-finding-index="${{index}}">+</button><label class="review-flag"><input type="checkbox" class="flag-review" data-mfn="${{escapeHtml(record[0])}}" aria-label="Flag crash ${{escapeHtml(record[0])}} for review"> Flag for review</label></td><td>${{escapeHtml(record[0])}}</td><td>${{escapeHtml(record[1])}}</td><td><span class="priority priority-${{escapeHtml(record[2].toLowerCase())}}">${{escapeHtml(record[2])}}</span></td><td data-sort-value="${{Number(record[3]).toFixed(1)}}">${{Number(record[3]).toFixed(1)}}</td><td>${{escapeHtml(record[4])}}</td><td data-sort-value="${{record[5]}}">${{record[5]}}</td><td>${{escapeHtml(record[6])}}</td></tr><tr id="${{detailId}}" class="finding-detail" data-paged="true" hidden><td colspan="8"><p class="loading-note">Expand to load finding details.</p></td></tr>`;
+ return `<tr class="finding-summary" data-finding-index="${{index}}" data-narrative-status="${{escapeHtml(record[7])}}" data-primary-issue="${{escapeHtml(record[1])}}" data-categories="${{escapeHtml(record[11])}}" data-confidence="${{Number(record[3]).toFixed(1)}}" data-evidence-strength="${{escapeHtml(record[4])}}" data-analyst-priority="${{escapeHtml(record[6])}}" data-human-factors="${{factors[0]}}" data-environmental-factors="${{factors[1]}}" data-vehicle-factors="${{factors[2]}}" data-narrative-tabular-conflicts="${{conflicts}}" data-narrative-tabular-conflict-types="${{conflictTypes}}"><td><button class="expand-button" type="button" aria-expanded="false" aria-controls="${{detailId}}" data-mfn="${{escapeHtml(record[0])}}" data-finding-index="${{index}}">+</button><label class="review-flag"><input type="checkbox" class="flag-review" data-mfn="${{escapeHtml(record[0])}}" aria-label="Add crash ${{escapeHtml(record[0])}} to PDF"> Add to PDF</label></td><td>${{escapeHtml(record[0])}}</td><td>${{escapeHtml(record[1])}}</td><td><span class="priority priority-${{escapeHtml(record[2].toLowerCase())}}">${{escapeHtml(record[2])}}</span></td><td data-sort-value="${{Number(record[3]).toFixed(1)}}">${{Number(record[3]).toFixed(1)}}</td><td>${{escapeHtml(record[4])}}</td><td data-sort-value="${{record[5]}}">${{record[5]}}</td><td>${{escapeHtml(record[6])}}</td></tr><tr id="${{detailId}}" class="finding-detail" data-paged="true" hidden><td colspan="8"><p class="loading-note">Expand to load finding details.</p></td></tr>`;
 }}
 function focusNarrativeEvidence(slot) {{
  const panel=slot.querySelector('.narrative-evidence'), mark=panel?.querySelector('mark');
@@ -965,10 +1079,17 @@ async function setFindingExpanded(button,opening) {{
  const row=document.getElementById(button.getAttribute('aria-controls'));
  row.hidden=!opening;button.textContent=opening?'-':'+';button.setAttribute('aria-expanded',String(opening));
  if(!opening)return;
+ const loadingToken=beginDashboardLoading('Loading finding details…');
  try {{
   const index=Number(button.dataset.findingIndex),asset=await loadFindingChunk(index),mfn=button.dataset.mfn;
   if(button.getAttribute('aria-expanded')!=='true')return;
   if(row.dataset.paged==='true')row.innerHTML=asset.details[index]||'<td colspan="8"><p class="missing-narrative">Finding details are missing from the companion file.</p></td>';
+  if(document.body.classList.contains('reviewer-dashboard')){{
+   const detailGrid=row.querySelector('.detail-grid');
+   if(detailGrid&&!detailGrid.querySelector('.analyst-review')&&window.CDQAIReviewerForm)
+    detailGrid.insertAdjacentHTML('beforeend',window.CDQAIReviewerForm(index));
+   if(window.CDQAIReviewerSync)window.CDQAIReviewerSync();
+  }}
   if(asset.narratives[mfn])window.CDQAINarratives[mfn]=asset.narratives[mfn];
   const slot=row.querySelector('.narrative-slot');
   if(slot&&!slot.dataset.loaded){{renderNarrative(mfn,slot);slot.dataset.loaded='true';}}
@@ -976,6 +1097,8 @@ async function setFindingExpanded(button,opening) {{
  }} catch(error) {{
   if(row.dataset.paged==='true')row.innerHTML='<td colspan="8"><p class="missing-narrative">'+escapeHtml(error.message)+'</p></td>';
   else{{const slot=row.querySelector('.narrative-slot');if(slot)slot.innerHTML='<p class="missing-narrative">'+escapeHtml(error.message)+'</p>';}}
+ }} finally {{
+  endDashboardLoading(loadingToken);
  }}
 }}
 document.addEventListener('click',event=>{{const button=event.target.closest('.expand-button');if(button)setFindingExpanded(button,button.getAttribute('aria-expanded')!=='true');}});
@@ -992,7 +1115,7 @@ for(const controls of document.querySelectorAll('.finding-filters')){{
  const table=document.getElementById(controls.dataset.table),pagination=document.querySelector(`.pagination-controls[data-table="${{controls.dataset.table}}"]`),metadata=window.CDQAIAllFindings;
  const search=controls.querySelector('.filter-search'),issue=controls.querySelector('.filter-issue'),strength=controls.querySelector('.filter-strength'),analyst=controls.querySelector('.filter-analyst'),narrative=controls.querySelector('.filter-narrative'),minimum=controls.querySelector('.filter-confidence-min'),maximum=controls.querySelector('.filter-confidence-max'),count=controls.querySelector('.filter-count'),factorFilters=[...controls.querySelectorAll('.factor-filter')],conflictSection=controls.querySelector('.narrative-conflict-section');
  const pageStatus=pagination?.querySelector('.page-status');
- if(!metadata||!table||!pagination){{count.classList.remove('loading-status');count.textContent='Findings index unavailable. Keep the dashboard_data folder from the same run beside this dashboard.';if(pageStatus){{pageStatus.classList.remove('loading-status');pageStatus.textContent='Findings index unavailable';}}continue;}}
+ if(!metadata||!table||!pagination){{count.classList.remove('loading-status');count.textContent='Findings index unavailable. Keep the dashboard_data folder from the same run beside this dashboard.';if(pageStatus){{pageStatus.classList.remove('loading-status');pageStatus.textContent='Findings index unavailable';}}dashboardLoadingStatus.hidden=true;continue;}}
  const records=metadata.records,previous=pagination.querySelector('.page-previous'),next=pagination.querySelector('.page-next'),pageSizeInput=pagination.querySelector('.page-size');
  let generation=0,searchTimer,pageSize=Number(pageSizeInput.value)||metadata.pageSize,page=1,filteredIndices=[],sortColumn=0,sortAscending=true;
  const renderPage=()=>{{
@@ -1013,7 +1136,7 @@ for(const controls of document.querySelectorAll('.finding-filters')){{
   }});
  }};
  const apply=()=>{{
-  const current=++generation,query=search.value.trim().toLowerCase(),minValue=minimum.value?Number(minimum.value):null,maxValue=maximum.value?Number(maximum.value):null;
+  const current=++generation,loadingToken=beginDashboardLoading('Filtering findings…'),query=search.value.trim().toLowerCase(),minValue=minimum.value?Number(minimum.value):null,maxValue=maximum.value?Number(maximum.value):null;
   const matches=[];
   const selectedFactors=Object.fromEntries(factorFilters.map(filter=>[filter.dataset.factorType,new Set([...filter.querySelectorAll('.factor-option:checked')].map(input=>input.value))]));
   const selectedCodes=Object.fromEntries(Object.entries(selectedFactors).map(([type,codes])=>[type,[...codes]]));
@@ -1029,7 +1152,7 @@ for(const controls of document.querySelectorAll('.finding-filters')){{
   count.classList.add('loading-status');
   count.textContent='Filtering findings…';
   const processBatch=start=>{{
-   if(current!==generation)return;
+   if(current!==generation){{endDashboardLoading(loadingToken);return;}}
    const end=Math.min(start+5000,records.length);
    for(let index=start;index<end;index++){{
     const record=records[index],factorsMatch=matchesFactorCodes('human',record[8])&&matchesFactorCodes('environmental',record[9])&&matchesFactorCodes('vehicle',record[10]);
@@ -1041,6 +1164,7 @@ for(const controls of document.querySelectorAll('.finding-filters')){{
    filteredIndices=matches;page=1;sortResults();renderPage();
    count.classList.remove('loading-status');
    count.textContent=`${{matches.length.toLocaleString()}} finding${{matches.length===1?'':'s'}} match`;
+   endDashboardLoading(loadingToken);
   }};
   processBatch(0);
  }};
@@ -1061,7 +1185,83 @@ for(const controls of document.querySelectorAll('.finding-filters')){{
  controls.querySelector('.clear-filters').addEventListener('click',()=>{{clearTimeout(searchTimer);for(const input of controls.querySelectorAll('input,select')){{if(input.type==='checkbox')input.checked=false;else input.value='';}}apply();}});
  apply();
 }}
+if(!document.querySelector('.finding-filters'))dashboardLoadingStatus.hidden=true;
 {REVIEW_SCRIPT}
 </script></body></html>'''
     path.write_text(document, encoding="utf-8")
     logger.info("Dashboard written: %s", path)
+    reviewer_path = config.outputs_dir / "reviewer_dashboard.html"
+    if reviewer_path.resolve() == path.resolve():
+        raise ValueError("The standard dashboard and reviewer dashboard must use different file paths.")
+    reviewer_document = _build_reviewer_dashboard_document(
+        document, config.version, uuid.uuid4().hex
+    )
+    reviewer_path.write_text(reviewer_document, encoding="utf-8")
+    logger.info("Reviewer dashboard written: %s", reviewer_path)
+
+
+def _build_reviewer_dashboard_document(document: str, version: str, run_id: str) -> str:
+    escaped_version = html.escape(version)
+    reviewer_controls = REVIEWER_CONTROLS.replace(
+        "__CDQAI_RUN_ID_TEXT__", html.escape(run_id)
+    )
+    title = f"<title>CDQAI {escaped_version}</title>"
+    header = (
+        f"<h2>Evidence and Review Dashboard — Version {escaped_version}</h2>"
+    )
+    about_section = "<section><h2>About This Run</h2>"
+    for marker, replacement in (
+        ("<body>", '<body class="reviewer-dashboard">'),
+        (title, f"<title>CDQAI {escaped_version} Reviewer Dashboard</title>"),
+        (
+            header,
+            f"<h2>Reviewer Dashboard — Version {escaped_version}</h2>",
+        ),
+        (
+            about_section,
+            _reviewer_guidance_html(version) + reviewer_controls + about_section,
+        ),
+    ):
+        if marker not in document:
+            raise RuntimeError(f"Could not prepare reviewer dashboard: missing {marker!r}.")
+        document = document.replace(marker, replacement, 1)
+
+    if "</style>" not in document:
+        raise RuntimeError("Could not prepare reviewer dashboard: dashboard styles are missing.")
+    document = document.replace("</style>", REVIEWER_STYLES + "</style>", 1)
+
+    script_marker = "</script></body></html>"
+    if script_marker not in document:
+        raise RuntimeError("Could not prepare reviewer dashboard: dashboard script is missing.")
+    reviewer_script = (
+        REVIEWER_SCRIPT
+        .replace("__CDQAI_VERSION__", json.dumps(version))
+        .replace("__CDQAI_RUN_ID__", json.dumps(run_id))
+    )
+    document = document.replace(
+        script_marker, reviewer_script + script_marker, 1
+    )
+    return document
+
+
+def _reviewer_guidance_html(version: str) -> str:
+    return f'''<section class="reviewer-guidance">
+<h2>Things to look for in CDQAI version {html.escape(version)}</h2>
+<p>These are review prompts, not conclusions. Compare each alert with the original crash record, narrative, and applicable codebook.</p>
+<h3>Narrative and Structured Data</h3>
+<ul>
+<li>Check for direct disagreement on aggressive driving, DUI impairment, lane departure, hit-and-run, speeding, vehicle maneuver or direction, crash manner, traffic control, construction, commercial motor vehicle status, collision object, and junction relationship.</li>
+<li>Check explicit phone-use or distraction language against Human Factor codes. Locally negated phrases are excluded; the phrase check does not establish driver identity or causation.</li>
+<li>Check narrative injury language against coded injury fields. Narrative context may not identify which person the statement describes.</li>
+<li>Confirm that a disagreement is not explained by ambiguity, timing, differing definitions, unavailable values, or a codebook change. The Deterministic Narrative/Structured Data Reference explains the exact phrases and mappings.</li>
+</ul>
+<h3>Completeness, coding, and consistency</h3>
+<ul>
+<li>Review missing or sparse narratives, missing required values, unmapped crash-severity, person-injury, contributing-factor, and configured code-domain values.</li>
+<li>Check person/unit key integrity and crash-level injured/killed counts against matched person records when those data are available.</li>
+<li>Check date/year and any configured weekday consistency, plus repeated crash identifiers and distinct crash attributes.</li>
+</ul>
+<h3>Model-based alerts</h3>
+<p>Structured and narrative anomaly scores identify unusual records relative to this run; they are not probabilities of error. A rare or unusual record may be correctly coded.</p>
+<p>Optional checks depend on run configuration, source fields, code maps, and available person/factor data. If a check did not run, its absence is not evidence that the record passed that check.</p>
+</section>'''

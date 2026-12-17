@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 """Run isolated synthetic tests in a temporary directory, removed on exit."""
 from contextlib import contextmanager
 from pathlib import Path

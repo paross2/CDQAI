@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 """Install missing runtime packages declared in requirements.txt."""
 from __future__ import annotations
 

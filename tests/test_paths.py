@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 from cdqai.core.paths import find_project_root
 
 def test_project_root_found():

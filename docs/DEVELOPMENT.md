@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.6.1 -->
+<!-- CDQAI file version: 2.6.2 -->
 # Local development
 
 Open the intended working checkout itself in VS Code. The code, configuration,

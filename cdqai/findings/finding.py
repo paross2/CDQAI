@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 from __future__ import annotations
 from dataclasses import dataclass
 from cdqai.evidence.objects import Evidence

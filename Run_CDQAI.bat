@@ -1,5 +1,5 @@
 @echo off
-REM CDQAI file version: 2.6.1
+REM CDQAI file version: 2.6.2
 setlocal
 cd /d "%~dp0"
 set /p CDQAI_VERSION=<VERSION

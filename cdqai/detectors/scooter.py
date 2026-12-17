@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 """Opt-in local classifier for narrative-indicated scooters absent from unit coding."""
 from __future__ import annotations
 

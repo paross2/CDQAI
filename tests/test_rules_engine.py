@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 import pandas as pd
 
 from cdqai.core.config import DEFAULT_CONFIG, CDQAIConfig

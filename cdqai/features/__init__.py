@@ -1,2 +1,2 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 """Feature-role classification used by structured modeling and reporting."""

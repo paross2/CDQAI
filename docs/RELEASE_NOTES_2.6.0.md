@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.6.1 -->
+<!-- CDQAI file version: 2.6.2 -->
 # CDQAI 2.6.0 — Narrative/Tabular Review and Run Experience
 
 ## What changed

@@ -1,10 +1,14 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 import json
 import logging
 
 import pandas as pd
 
-from cdqai.reports.dashboard_report import _findings_table, _write_paginated_findings_assets
+from cdqai.reports.dashboard_report import (
+    _build_reviewer_dashboard_document,
+    _findings_table,
+    _write_paginated_findings_assets,
+)
 
 
 def test_all_findings_table_includes_filters_and_unique_table_id():
@@ -34,7 +38,8 @@ def test_all_findings_table_includes_filters_and_unique_table_id():
     assert 'Has yellow highlights' in rendered
     assert 'class="flag-review"' in rendered
     assert 'data-categories="Narrative Anomaly; Ensemble Anomaly"' in rendered
-    assert 'aria-label="Flag crash 123 for review"' in rendered
+    assert 'aria-label="Add crash 123 to PDF"' in rendered
+    assert "> Add to PDF</label>" in rendered
     assert 'class="filter-confidence-min"' in rendered
     assert 'all-findings-table-finding-detail-0' in rendered
     assert 'data-human-factors="[]"' in rendered
@@ -86,6 +91,34 @@ def test_all_findings_table_includes_filters_and_unique_table_id():
     assert 'background:#c2410c;border-color:#c2410c;color:white' in rendered
     assert 'class="filter-count loading-status"' in rendered
     assert "Loading findings…" in rendered
+
+
+def test_reviewer_dashboard_is_separate_and_exports_reviewed_metadata_only():
+    standard = (
+        "<!doctype html><html><head><title>CDQAI 2.6.1</title><style>body{}</style>"
+        "</head><body><h2>Evidence and Review Dashboard — Version 2.6.1</h2>"
+        "<section><h2>About This Run</h2></section>"
+        "<script>window.test=true;</script>"
+        "</body></html>"
+    )
+    reviewer = _build_reviewer_dashboard_document(standard, "2.6.1", "run-123")
+
+    assert '<body class="reviewer-dashboard">' in reviewer
+    assert "<title>CDQAI 2.6.1 Reviewer Dashboard</title>" in reviewer
+    assert "<h2>Reviewer Dashboard — Version 2.6.1</h2>" in reviewer
+    assert 'href="dashboard.html"' not in reviewer
+    assert 'href="reviewer_dashboard.html"' not in reviewer
+    assert "Things to look for in CDQAI version 2.6.1" in reviewer
+    assert "True disagreement" in reviewer
+    assert "Reasonable match" in reviewer
+    assert "Unresolved" in reviewer
+    assert "window.CDQAIReviewerForm" in reviewer
+    assert "CDQAIBuildFeedbackCsv" in reviewer
+    assert "Feedback run ID:</strong> <code>run-123</code>" in reviewer
+    assert '"run-123"' in reviewer
+    assert "__CDQAI_RUN_ID__" not in reviewer
+    assert "NarrativeFull" not in reviewer
+    assert standard.startswith("<!doctype html><html><head><title>CDQAI 2.6.1</title>")
 
 
 def test_factor_codes_are_rendered_and_bound_to_crash_year():

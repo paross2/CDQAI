@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 """Opt-in Windows Edge check; all files live in pytest's disposable workspace."""
 import os
 from pathlib import Path
@@ -19,16 +19,49 @@ def test_expansion_and_highlight_guidance_in_edge(tmp_path):
 try {
  const assert=(ok,message)=>{if(!ok)throw Error(message);};
  const buttons=[...document.querySelectorAll('.expand-button')],tables=[...document.querySelectorAll('table.findings-table')];
+ const loadingStatus=document.getElementById('dashboard-loading-status');
+ assert(loadingStatus&&loadingStatus.querySelector('svg.dashboard-loading-art'),'custom Kentucky data-highway loading graphic');
+ assert(loadingStatus.querySelector('h2').textContent==='Loading Findings'&&loadingStatus.getAttribute('aria-live')==='polite','prominent accessible loading message');
+ assert(getComputedStyle(loadingStatus).textAlign==='center'&&getComputedStyle(loadingStatus.querySelector('svg')).maxWidth==='560px','centered heading and smaller centered animation');
+ const loadingToken=beginDashboardLoading('Filtering findings…');
+ assert(!loadingStatus.hidden&&document.getElementById('dashboard-loading-detail').textContent==='Filtering findings…','loading state turns on with task-specific text');
+ endDashboardLoading(loadingToken);
+ assert(loadingStatus.hidden,'loading state turns off after task completion');
+ assert(document.body.classList.contains('reviewer-dashboard'),'reviewer dashboard mode');
+ const feedbackButton=document.getElementById('submit-review-feedback');
+ assert(feedbackButton&&feedbackButton.disabled,'feedback export disabled until a finding is reviewed');
  assert(document.querySelector('.pagination-controls .page-size'),'all findings pagination controls');
  assert(tables.find(t=>t.id==='all-findings-table').dataset.paginated==='true','only the current all-findings page is rendered');
  document.querySelector('[data-table="top-findings-table"] .expand-block[data-open="true"]').click();
  assert(buttons.length===2&&buttons[0].getAttribute('aria-expanded')==='true'&&buttons[1].getAttribute('aria-expanded')==='false','top block expansion scope');
  document.querySelector('[data-table="top-findings-table"] .expand-block[data-open="false"]').click();
  document.querySelector('[data-table="all-findings-table"] .expand-block[data-open="true"]').click();
+ assert(!loadingStatus.hidden&&document.getElementById('dashboard-loading-detail').textContent==='Loading finding details…','expanded details show the loading banner');
  assert(buttons[0].getAttribute('aria-expanded')==='false'&&buttons[1].getAttribute('aria-expanded')==='true','all block expansion scope');
  document.querySelector('[data-table="top-findings-table"] .expand-block[data-open="true"]').click();
  assert(buttons.every(b=>b.getAttribute('aria-expanded')==='true'),'both blocks expanded independently');
  await new Promise(resolve=>setTimeout(resolve,200));
+ const reviewField=document.querySelector('#all-findings-table .analyst-review');
+ assert(reviewField,'review controls appear in expanded findings');
+ const reviewRadio=reviewField.querySelector('input[value="True disagreement"]');
+ assert(reviewField.querySelectorAll('.analyst-review-input').length===4,'four reviewer response options');
+ reviewRadio.click();
+ assert(!feedbackButton.disabled&&document.getElementById('reviewer-review-count').textContent.includes('1 of'),'review response enables export');
+ const feedbackCsv=window.CDQAIBuildFeedbackCsv();
+ assert(feedbackCsv.includes('"True disagreement"'),'CSV includes reviewer response');
+ assert(feedbackCsv.includes('"123"')||feedbackCsv.includes('"123.0"'),'CSV includes selected MFN');
+ assert(!feedbackCsv.includes('AIRLIFTED')&&!feedbackCsv.includes('hospital'),'CSV excludes narrative text');
+ assert(typeof window.showSaveFilePicker==='function','Edge Save As picker available for local dashboards');
+ let savedFeedbackCsv='',savePickerOptions;
+ window.showSaveFilePicker=async options=>{
+   savePickerOptions=options;
+   return {createWritable:async()=>({write:async value=>{savedFeedbackCsv=value;},close:async()=>{}})};
+ };
+ feedbackButton.click();
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert(savePickerOptions.suggestedName.endsWith('.csv'),'Save As suggests a CSV filename');
+ assert(savedFeedbackCsv.startsWith('\ufeff')&&savedFeedbackCsv.includes('"True disagreement"'),'Save As writes the reviewed CSV');
+ assert(document.getElementById('reviewer-feedback-status').textContent.includes('CSV saved'),'successful save is reported');
  for(const slot of document.querySelectorAll('.narrative-slot')) {
    assert([...slot.querySelectorAll('mark')].map(m=>m.textContent).join('|')==='AIRLIFTED|hospital','exact Unicode spans');
    assert(getComputedStyle(slot.querySelector('mark')).backgroundColor==='rgb(255, 235, 59)','yellow fill');
@@ -43,16 +76,20 @@ try {
  buttons[0].click();assert(buttons[0].getAttribute('aria-expanded')==='true','individual expansion');
  const records=window.CDQAIAllFindings.records,originalMfn=records[0][0],template=records[0];
  for(let i=0;i<110;i++){const record=template.slice();record[0]='PAGINATED-'+i;record[12]=record[0].toLowerCase();record[13]=records.length;records.push(record);}
+ assert(!window.CDQAIBuildFeedbackCsv().includes('PAGINATED-0'),'CSV excludes unreviewed findings');
  const search=document.querySelector('.filter-search'),pager=document.querySelector('.pagination-controls'),pageStatus=pager.querySelector('.page-status'),allTable=tables.find(t=>t.id==='all-findings-table');
  search.dispatchEvent(new Event('input'));await new Promise(resolve=>setTimeout(resolve,200));
  assert(pageStatus.textContent.includes('Page 1 of 2')&&allTable.querySelectorAll('.finding-summary').length===100,'page size and page count');
  pager.querySelector('.page-next').click();
  assert(pageStatus.textContent.includes('Page 2 of 2')&&allTable.querySelectorAll('.finding-summary').length===11,'next page renders only that page');
  allTable.querySelector('.flag-review').click();
- assert(document.getElementById('review-count').textContent==='1 crash flagged','flags persist across pages');
+ assert(document.getElementById('review-count').textContent==='1 crash selected for PDF','PDF selections persist across pages');
  pager.querySelector('.page-previous').click();
  search.value=originalMfn;search.dispatchEvent(new Event('input'));await new Promise(resolve=>setTimeout(resolve,200));
  assert(pageStatus.textContent.includes('1 finding')&&allTable.querySelectorAll('.finding-summary').length===1,'filters search every page');
+ allTable.querySelector('.finding-summary .expand-button').click();
+ await new Promise(resolve=>setTimeout(resolve,100));
+ assert(allTable.querySelector('.analyst-review input[value="True disagreement"]').checked,'review response persists across pages and filtering');
  search.value='NO-MATCH';search.dispatchEvent(new Event('input'));await new Promise(resolve=>setTimeout(resolve,200));
  document.querySelector('[data-table="all-findings-table"] .expand-block[data-open="true"]').click();
  assert(!allTable.querySelector('.finding-summary'),'respect filters');
@@ -94,7 +131,7 @@ try {
 }
 })();
 </script>"""
-    page = tmp_path / "dashboard.html"
+    page = tmp_path / "reviewer_dashboard.html"
     html = page.read_text(encoding="utf-8")
     # The PDF script also contains a closing body literal; insert only at the end.
     index = html.rindex("</body>")
@@ -105,7 +142,7 @@ try {
         return "'" + str(value).replace("'", "''") + "'"
     args = ["--headless=new", "--disable-gpu", "--disable-background-networking", "--disable-sync",
             "--no-first-run", "--no-default-browser-check", "--allow-file-access-from-files",
-            "--virtual-time-budget=1000",
+            "--virtual-time-budget=3000",
             '--user-data-dir="' + str(tmp_path / "profile") + '"', "--dump-dom", page.as_uri()]
     powershell = f"""$ErrorActionPreference='Stop'
 $p=Start-Process -FilePath {quote(browser)} -ArgumentList @({','.join(map(quote,args))}) -WindowStyle Hidden -PassThru -RedirectStandardOutput {quote(tmp_path / 'stdout.txt')} -RedirectStandardError {quote(tmp_path / 'stderr.txt')}

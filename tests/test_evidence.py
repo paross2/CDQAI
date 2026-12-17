@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 import pytest
 
 from cdqai.evidence import Evidence, EvidenceBundle, Severity

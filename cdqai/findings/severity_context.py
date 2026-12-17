@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 """Crash severity comes only from an explicitly configured, reviewed code mapping."""
 from __future__ import annotations
 

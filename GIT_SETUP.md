@@ -1,4 +1,4 @@
-<!-- CDQAI file version: 2.6.1 -->
+<!-- CDQAI file version: 2.6.2 -->
 # Publishing local CDQAI changes
 
 Complete [the release preflight checklist](docs/RELEASE_PREFLIGHT.md) before publishing.

@@ -1,5 +1,14 @@
-<!-- CDQAI file version: 2.6.1 -->
+<!-- CDQAI file version: 2.6.2 -->
 # CDQAI Changelog
+
+## 2.6.2 - Reviewer Validation and Feedback
+
+- Adds a separate, unlinked reviewer dashboard for internal validation, with per-finding True disagreement, Reasonable match, and Unresolved responses.
+- Saves reviewed-only feedback through a local Save As picker with a suggested workspace destination; responses remain session-only and exclude narrative text, raw structured values, reviewer identity, and free-text notes.
+- Renames the existing crash-selection control to Add to PDF and adds version-specific guidance covering current deterministic review topics.
+- Adds a centered Loading Findings display with a custom Kentucky-roadway animation for filtering and detail loading, including reduced-motion support.
+
+See [2.6.2 release notes](RELEASE_NOTES_2.6.2.md), [2.6.1 release notes](RELEASE_NOTES_2.6.1.md), and the [root changelog](../CHANGELOG.md).
 
 ## 2.6.1 - Narrative/Structured Data Transparency
 

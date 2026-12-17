@@ -1,5 +1,5 @@
-<!-- CDQAI file version: 2.6.1 -->
-# CDQAI 2.6.1 User Guide
+<!-- CDQAI file version: 2.6.2 -->
+# CDQAI 2.6.2 User Guide
 
 ## Purpose
 
@@ -53,7 +53,7 @@ Narratives are transformed into semantic embeddings using `sentence-transformers
 
 ### Evidence thresholds
 
-Default Version 2.6.1 thresholds are:
+Default Version 2.6.2 thresholds are:
 
 - Structured Anomaly: 99.0th percentile
 - Narrative Anomaly: 99.0th percentile
@@ -166,9 +166,13 @@ using this or the legacy `test_run_live_*` naming are moved into
 for the same minute already exists, the launcher stops rather than replacing
 it; start the next run after the clock advances to a new minute.
 
-The current run folder keeps `dashboard.html` at its root. CSV and other report
-exports are in `evidence`, dashboard index/detail JavaScript files are in
-`dashboard_data`, and the run log is in `logs`.
+The current run folder keeps `dashboard.html` and `reviewer_dashboard.html` at
+its root. Both dashboards use the same `dashboard_data` index/detail JavaScript
+files; keep those files together. CSV and other report exports are in
+`evidence`, and the run log is in `logs`.
+The prominent **Loading Findings** banner appears while the dashboard initializes,
+filters records, or loads expanded finding details. Its motion is disabled when
+the operating system requests reduced motion.
 
 While the run is active, the command-window title shows its elapsed time. At
 completion, a dialog reports success or failure and runtime, with an option to
@@ -187,16 +191,15 @@ partial run.
 - `annual_findings.csv` summarizes actionable findings by crash year when a supported year field is available.
 - `dashboard_summary.csv` contains the metrics displayed on the dashboard.
 - `dashboard.html` explains the active rules, models, thresholds, synthesis mechanism, and limitations.
+- `reviewer_dashboard.html` provides per-finding analyst feedback and a local CSV download.
 
 ## Review Workflow
 
-1. Open `dashboard.html`.
-2. Inspect the top actionable findings.
-3. Use the independent expand/collapse controls for each findings block.
-4. In **All Findings**, optionally filter by one or more coded factors.
-5. Locate the MFN in the appropriate source system.
-6. Compare coded fields, narrative text, and supporting evidence.
-7. Determine whether correction, clarification, or no action is appropriate.
-8. Record the analyst disposition outside CDQAI.
+1. Open `dashboard.html` to inspect findings and use **Add to PDF** when you need a printable local report.
+2. Open `reviewer_dashboard.html` to record validation feedback. Expand a finding and select **True disagreement**, **Reasonable match**, or **Unresolved**; **Not reviewed** is the default.
+3. Use the independent expand/collapse controls and, in **All Findings**, filter by one or more coded factors.
+4. Locate the MFN in the appropriate source system and compare coded fields, narrative text, and supporting evidence.
+5. Use **Submit feedback and save CSV** before reloading or closing the reviewer dashboard. In the Save As dialog, choose the project workspace's `outputs/review_feedback` folder. Each file contains only findings with a submitted response, with MFN, run/version identifiers, finding labels, response, and UTC review time. It excludes narratives, raw structured values, reviewer identity, and free-text notes; the dashboard does not upload feedback.
+6. Treat MFNs and downloaded feedback as sensitive. Keep the CSV and any PDF in approved local storage; the browser-session responses are not saved automatically.
 
 A high model percentile means unusual relative to this run—not necessarily wrong.

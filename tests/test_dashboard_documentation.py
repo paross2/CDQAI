@@ -1,4 +1,4 @@
-# CDQAI file version: 2.6.1
+# CDQAI file version: 2.6.2
 from copy import deepcopy
 
 from cdqai.core.config import CDQAIConfig, load_config

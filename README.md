@@ -1,7 +1,7 @@
-<!-- CDQAI file version: 2.6.1 -->
+<!-- CDQAI file version: 2.6.2 -->
 # CDQAI — Crash Data Quality Artificial Intelligence
 
-**Version 2.6.1 — AI Powered Crash Data Anomaly Detector**
+**Version 2.6.2 — Reviewer Validation and Feedback**
 
 CDQAI is a Kentucky-focused, AI-assisted crash-data review platform developed for the Kentucky Transportation Center. It combines transparent deterministic rules with structured and narrative anomaly models to identify records that warrant analyst review.
 
@@ -139,7 +139,7 @@ Explanations are assembled from existing evidence messages. Duplicate messages a
 
 CDQAI exports record-level evidence, synthesized findings, actionable and top-priority queues, annual findings summaries, model scores, run-level statistics, and an HTML dashboard. Annual summaries use the crash year associated with each MFN when a supported year field is available.
 
-## Run Version 2.6.1 on Windows
+## Run Version 2.6.2 on Windows
 
 Close any open output CSV files, then double-click:
 
@@ -167,6 +167,7 @@ Or run:
 ## Primary Outputs
 
 - `outputs/dashboard.html` — management and analyst dashboard
+- `outputs/reviewer_dashboard.html` — separate reviewer validation dashboard with local CSV feedback
 - `outputs/dashboard_summary.csv` — run-level evidence counts
 - `outputs/evidence.csv` — all deterministic and model evidence
 - `outputs/findings.csv` — all synthesized findings
@@ -179,7 +180,7 @@ Or run:
 
 Model percentiles measure relative unusualness within the analyzed dataset; they are not probabilities of error. Crash data alone cannot fully measure accessibility, timeliness, or cross-system integration. Those characteristics require operational or external-system information beyond the crash record itself.
 
-See `docs/USER_GUIDE.md`, `docs/TECHNICAL_ARCHITECTURE.md`, and `docs/RELEASE_NOTES_2.6.1.md` for additional detail.
+See `docs/USER_GUIDE.md`, `docs/TECHNICAL_ARCHITECTURE.md`, and `docs/RELEASE_NOTES_2.6.2.md` for additional detail.
 
 
 ## Authorship, Funding, and Licensing
@@ -201,8 +202,12 @@ Add the newest official KYTC workbook to `context/kentucky_dvmt/raw/` each year.
 All Findings is paginated (100 rows by default; 50 and 250 are also available).
 Filtering and sorting still cover the complete findings set, while only the
 current page is rendered. Finding details and narratives load from companion
-chunks when a record is expanded. Keep `dashboard.html` with the `dashboard_data`
-folder from the same run. Report exports, including CSVs and
+chunks when a record is expanded. Keep both dashboards with the `dashboard_data`
+folder from the same run. Reviewer responses stay in browser memory until a
+reviewed-only CSV is saved through the Save As picker to `outputs/review_feedback`;
+the CSV includes MFNs and finding metadata but not narrative text or raw
+structured values, and no data is uploaded. MFNs and feedback exports must be
+kept in approved local storage. Report exports, including CSVs and
 `finding_evidence.parquet`, are organized under `evidence`; a CSV fallback is
 produced when Parquet support is unavailable.
 
